@@ -5,27 +5,6 @@ const addBtn = document.getElementById("add-btn");
 const contactList = document.getElementById("contact-list");
 const contactMsg = document.getElementById("contact-msg");
 
-// ---------- last known location (used by the WhatsApp button) ----------
-let lastLocation = null;
-
-// ---------- WhatsApp alert ----------
-// Opens WhatsApp with the alert already typed. The user taps Send.
-function openWhatsApp(contact) {
-  const who = currentUser?.name.replace(/[*_`~]/g," ").replace(/\s+/g," ").trim() || "Your contact";
-  const where = lastLocation && Date.now() - lastLocation.at < 60000
-    ? `📍 *Last recorded location*\nhttps://maps.google.com/?q=${lastLocation.lat},${lastLocation.lng}`
-    : "I couldn’t share my location.";
-  const text = `🚨 *SafeHer • SOS alert*\n\nThis is *${who}*. I need help.\n*Please call me now.*\n\n${where}`;
-
-  let number = contact.phone.replace(/\D/g, "");
-  if (!contact.phone.trim().startsWith("+") && number.length === 10) number = "91" + number;
-  else if (number.length === 11 && number.startsWith("0")) number = "91" + number.slice(1);
-
-  // Open first (browsers block popups that wait), then refresh the location for next time.
-  window.open(`https://wa.me/${number}?text=${encodeURIComponent(text)}`, "_blank");
-  getLocation();
-}
-
 // ---------- login state ----------
 let token = localStorage.getItem("safeher-token");
 let currentUser = null;
@@ -106,11 +85,6 @@ async function loadContacts() {
     const actions = document.createElement("div");
     actions.className = "row-actions";
     if (c.phone) {
-      const wa = document.createElement("button");
-      wa.textContent = "WhatsApp draft";
-      wa.className = "mini wa";
-      wa.addEventListener("click", () => openWhatsApp(c));
-      actions.appendChild(wa);
       if (c.whatsappEligible || c.whatsappOptIn) {
         const toggle = document.createElement("button");
         toggle.className = "mini";
@@ -182,10 +156,7 @@ function getLocation() {
   return new Promise((resolve) => {
     if (!navigator.geolocation) return resolve(null);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        lastLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, at: Date.now() };
-        resolve(lastLocation);
-      },
+      (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
       () => resolve(null),
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -544,7 +515,6 @@ function logout() {
   sharing.logout();
   token = null;
   currentUser = null;
-  lastLocation = null;
   optRow.hidden = true;
   autoCheck.checked = false;
   contactList.replaceChildren();

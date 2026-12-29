@@ -154,7 +154,6 @@ section.red:first-of-type { margin-top: 36px; }
   font-weight: 600;
   cursor: pointer;
 }
-.mini.wa { border-color: var(--ok); background: var(--ok); color: #fff; }
 
 /* ----- journey timer ----- */
 .countdown {
@@ -270,7 +269,6 @@ footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
 .opt input { flex: none; width: 18px; height: 18px; margin: 2px 0; accent-color: #096454; }
 #contact-list li { align-items: stretch; flex-direction: column; }
 .row-actions { flex-wrap: wrap; }
-.mini.wa { background:#096454; border-color:#096454; }
 
 #auth-hint {overflow-wrap:anywhere}
 #auth-otp {font-size:1.55rem; letter-spacing:.35em; text-align:center; font-variant-numeric:tabular-nums}

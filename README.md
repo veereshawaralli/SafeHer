@@ -44,7 +44,7 @@ Add a test contact with name, email and phone. Use a consenting tester and selec
 
 Try SOS. Then start a one-minute journey and allow it to expire. Check the simulation count. Repeat and cancel before expiry to test a safe check-in.
 
-WhatsApp defaults to simulation. **Email alerts are real when Brevo is configured.** For an offline test use an existing account and clear all mail credentials, or run `npm test` with simulated providers. The draft button opens an external service and may share the message text and location with it.
+WhatsApp defaults to simulation. **Email alerts are real when Brevo is configured.** For an offline test use an existing account and clear all mail credentials, or run `npm test` with simulated providers. If an alert fails or delivery is uncertain, contact someone directly.
 
 ## Use Brevo for SOS and missed check-ins
 
