@@ -1,3 +1,4 @@
+const {verificationTemplate}=require("./alert-templates");
 const {createHmac,randomInt,randomBytes} = require("node:crypto");
 
 const minute = 60000;
@@ -75,8 +76,8 @@ function verifier(storage,secret,send,clock=Date.now) {
       const code=String(randomInt(1000000)).padStart(6,"0");
       const address=hash("address",email);
       await storage.issue(address,challenge,hash("signup",email,challenge,code),clock()+TTL);
-      const result=await send(email,"Your SafeHer verification code",
-        "Your SafeHer sign-up code is "+code+". It expires in 10 minutes. Never share it. If you did not request this code, ignore this email.");
+      const {subject,text,html}=verificationTemplate(code,TTL/minute);
+      const result=await send(email,subject,text,html);
       if (result!=="accepted") {
         await storage.discard(address,challenge);
         return {status:503,error:"Could not send a verification email. Check the address and try again in one minute."};

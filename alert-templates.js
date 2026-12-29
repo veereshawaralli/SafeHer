@@ -60,12 +60,45 @@ function alertTemplate(name,type,lat,lng,now=new Date()) {
     <p style="margin:0 0 5px;color:#285861;font:bold 16px/22px Arial,sans-serif">Location unavailable</p>
     <p style="margin:0;color:#385661;font:15px/22px Arial,sans-serif">${unavailable}</p>`;
 
+  const html = emailCard({
+    subject, preview:headline + ". Please call them now.", accent, tagBg, tagInk,
+    label, headline, action, panel:map, tip,
+    details:`  <p style="margin:0 0 22px;font:13px/20px Arial,sans-serif;color:#526779">Alert created &nbsp;·&nbsp; ${when}</p>`,
+    footer:"You received this alert as a trusted contact in SafeHer."
+  });
+  return {subject,text,html,whatsapp};
+}
+
+function verificationTemplate(code,minutes) {
+  if (typeof code !== "string" || !/^\d{6}$/.test(code) || !Number.isSafeInteger(minutes) || minutes < 1)
+    throw new TypeError("Invalid verification email parameters");
+  const subject = "Your SafeHer verification code";
+  const action = "Enter this code in SafeHer to finish creating your account.";
+  const expiry = "Expires in " + minutes + (minutes === 1 ? " minute" : " minutes");
+  const tip = "Only the latest code works. Never share it with anyone.";
+  const footer = "If you didn’t request this code, you can ignore this email.";
+  const text = [action,code,expiry + ".",tip,footer].join("\n\n");
+  // Keep the code in a single text node for selection, including any leading zeros.
+  const panel = `<div style="text-align:center;color:#075e58">
+    <p style="margin:0;font:bold 12px/18px Arial,sans-serif;letter-spacing:1.4px;text-transform:uppercase">Verification code</p>
+    <p dir="ltr" style="margin:9px 0 7px;padding-left:5px;letter-spacing:5px;white-space:nowrap;color:#112741;font-size:36px;line-height:44px;font-weight:bold;font-family:'Courier New',monospace;user-select:all">${code}</p>
+    <p style="margin:0;font:15px/21px Arial,sans-serif">${expiry}</p>
+  </div>`;
+  const html = emailCard({
+    subject, preview:"Finish setting up your SafeHer account. Your one-time code expires in " + minutes + (minutes === 1 ? " minute." : " minutes."),
+    accent:"#72e2c9", tagBg:"#d6f7ee", tagInk:"#08574f", label:"Sign-up",
+    headline:"Verify your email", action, panel, tip, footer
+  });
+  return {subject,text,html};
+}
+
+function emailCard({subject,preview,accent,tagBg,tagInk,label,headline,action,details="",panel,tip,footer}) {
   // Inline styles and presentation tables also work when remote images are blocked.
-  const html = `<!doctype html>
+  return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${subject}</title></head>
 <body style="margin:0;padding:0;background:#eef3f6;color:#132841;font-family:Arial,sans-serif">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escapeHtml(headline)}. Please call them now.</div>
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${escapeHtml(preview)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#eef3f6"><tr>
 <td align="center" style="padding:24px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#ffffff" style="max-width:540px;table-layout:fixed;border-radius:16px;overflow:hidden">
@@ -78,15 +111,14 @@ function alertTemplate(name,type,lat,lng,now=new Date()) {
 <tr><td style="padding:28px 6% 24px">
   <h1 style="margin:0 0 10px;color:#112741;font:bold 29px/35px Arial,sans-serif;letter-spacing:-.7px;overflow-wrap:anywhere;word-break:break-word">${escapeHtml(headline)}</h1>
   <p style="margin:0 0 12px;font:17px/25px Arial,sans-serif;color:#253c51">${action}</p>
-  <p style="margin:0 0 22px;font:13px/20px Arial,sans-serif;color:#526779">Alert created &nbsp;·&nbsp; ${when}</p>
+${details}
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
-    <tr><td bgcolor="#edf8f6" style="padding:18px;border-radius:12px">${map}</td></tr>
+    <tr><td bgcolor="#edf8f6" style="padding:18px;border-radius:12px">${panel}</td></tr>
   </table>
   <p style="margin:20px 0 0;font:14px/21px Arial,sans-serif;color:#445b70">${tip}</p>
 </td></tr>
-<tr><td style="border-top:1px solid #e0e9ed;padding:16px 6%;font:13px/19px Arial,sans-serif;color:#526779">You received this alert as a trusted contact in SafeHer.</td></tr>
+<tr><td style="border-top:1px solid #e0e9ed;padding:16px 6%;font:13px/19px Arial,sans-serif;color:#526779">${escapeHtml(footer)}</td></tr>
 </table></td></tr></table></body></html>`;
-  return {subject,text,html,whatsapp};
 }
 
-module.exports = {alertTemplate,locationText};
+module.exports = {alertTemplate,locationText,verificationTemplate};

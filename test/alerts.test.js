@@ -143,14 +143,31 @@ for (const type of ["sos","journey"]) test(type+" routes both channels independe
     for(const target of [c.phone,c.email]) assert.ok(sent.some(([to,text])=>to===target && text.endsWith(location)));
   }
 });
-test("Brevo OTP emails remain plain text and contain no alert content", async()=>{
+test("Brevo receives matching HTML and plain text for signup and resend", async t=>{
+  const db=require("../database").openStore(":memory:");
+  t.after(()=>db.close());
+  const sent=[];
   const api=createAlerts(brevo,async(url,opts)=>{
-    const body=JSON.parse(opts.body);
-    assert.equal(body.htmlContent,undefined);
-    assert.equal(body.textContent,"Test verification code");
+    sent.push(JSON.parse(opts.body));
     return {ok:true,json:async()=>({messageId:"mock"})};
   });
-  assert.equal(await api.sendBrevo(user.contacts[0].email,"Verify","Test verification code"),"accepted");
+  let now=Date.now();
+  const signup=require("../verification").verifier(db.verification,"test",api.sendBrevo,()=>now);
+  const first=await signup.request(contact.email,"local");
+  now+=60000;
+  const second=await signup.request(contact.email,"local");
+  assert.equal(sent.length,2);
+  for (const mail of sent) {
+    assert.deepEqual(mail.to,[{email:contact.email}]);
+    assert.equal(mail.subject,"Your SafeHer verification code");
+    const code=mail.textContent.match(/\b\d{6}\b/)[0];
+    assert.ok(mail.htmlContent.includes(">"+code+"<"));
+    assert.match(mail.htmlContent,/Expires in 10 minutes/);
+    assert.doesNotMatch(mail.htmlContent,/missed check-in|maps\.google|SOS alert|trusted contact/);
+  }
+  const code=sent[1].textContent.match(/\b\d{6}\b/)[0];
+  assert.equal(await signup.verify(contact.email,first.challenge,code),false);
+  assert.equal(await signup.verify(contact.email,second.challenge,code),true);
 });
 test("SMTP sends the same HTML and text alternatives",async()=>{
   const sent=[];

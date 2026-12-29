@@ -31,3 +31,14 @@ test("escapes names and prevents markup or newlines changing the alert",()=>{
   assert.doesNotMatch(msg.whatsapp,/\*test\*|B\n<img/);
   assert.match(msg.whatsapp,/^🚨 \*SafeHer • SOS alert\*/);
 });
+
+test("signup code is selectable with leading zeros and absent from the subject and preheader",()=>{
+  const {verificationTemplate}=require("../alert-templates");
+  const {subject,html,text}=verificationTemplate("004321",10);
+  assert.ok(text.includes("004321"));
+  assert.equal(html.split("004321").length,2);
+  assert.ok(html.includes(">004321</p>"));
+  assert.doesNotMatch(subject+html.split("</div>")[0],/004321/);
+  assert.doesNotMatch(html,/<script|<img|href=/i);
+  assert.throws(()=>verificationTemplate("<tag>",10),TypeError);
+});
