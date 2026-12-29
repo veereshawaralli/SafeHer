@@ -276,3 +276,6 @@ footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
 #auth-otp {font-size:1.55rem; letter-spacing:.35em; text-align:center; font-variant-numeric:tabular-nums}
 #otp-resend:not([hidden]) {display:block}
 #auth-screen button:disabled {opacity:.65; cursor:default}
+#forgot-password:not([hidden]) { display:block; margin:0 0 0 auto; padding:10px 0 4px; }
+#auth-msg.success { color:#096454; }
+#otp-resend:not([hidden]) + #auth-switch { display:block; }

@@ -69,14 +69,16 @@ function alertTemplate(name,type,lat,lng,now=new Date()) {
   return {subject,text,html,whatsapp};
 }
 
-function verificationTemplate(code,minutes) {
+function verificationTemplate(code,minutes,reset=false) {
   if (typeof code !== "string" || !/^\d{6}$/.test(code) || !Number.isSafeInteger(minutes) || minutes < 1)
     throw new TypeError("Invalid verification email parameters");
-  const subject = "Your SafeHer verification code";
-  const action = "Enter this code in SafeHer to finish creating your account.";
+  const subject = reset ? "Your SafeHer password reset code" : "Your SafeHer verification code";
+  const action = reset ? "Enter this code in SafeHer to choose a new password."
+    : "Enter this code in SafeHer to finish creating your account.";
   const expiry = "Expires in " + minutes + (minutes === 1 ? " minute" : " minutes");
   const tip = "Only the latest code works. Never share it with anyone.";
-  const footer = "If you didn’t request this code, you can ignore this email.";
+  const footer = reset ? "If you didn’t request a reset, ignore this email. Your password hasn’t changed."
+    : "If you didn’t request this code, you can ignore this email.";
   const text = [action,code,expiry + ".",tip,footer].join("\n\n");
   // Keep the code in a single text node for selection, including any leading zeros.
   const panel = `<div style="text-align:center;color:#075e58">
@@ -85,9 +87,10 @@ function verificationTemplate(code,minutes) {
     <p style="margin:0;font:15px/21px Arial,sans-serif">${expiry}</p>
   </div>`;
   const html = emailCard({
-    subject, preview:"Finish setting up your SafeHer account. Your one-time code expires in " + minutes + (minutes === 1 ? " minute." : " minutes."),
-    accent:"#72e2c9", tagBg:"#d6f7ee", tagInk:"#08574f", label:"Sign-up",
-    headline:"Verify your email", action, panel, tip, footer
+    subject, preview:(reset ? "Reset your SafeHer password." : "Finish setting up your SafeHer account.") +
+      " Your one-time code expires in " + minutes + (minutes === 1 ? " minute." : " minutes."),
+    accent:"#72e2c9", tagBg:"#d6f7ee", tagInk:"#08574f", label:reset ? "Password reset" : "Sign-up",
+    headline:reset ? "Reset your password" : "Verify your email", action, panel, tip, footer
   });
   return {subject,text,html};
 }
@@ -121,4 +124,14 @@ ${details}
 </table></td></tr></table></body></html>`;
 }
 
-module.exports = {alertTemplate,locationText,verificationTemplate};
+function passwordChangedTemplate() {
+  const subject="Your SafeHer password was changed";
+  const action="Your password has been reset. You’re signed out on all devices.";
+  const tip="If you didn’t make this change, secure your email account and reset your SafeHer password immediately.";
+  const footer="SafeHer will never ask you to share a verification code.";
+  const html=emailCard({subject,preview:action,accent:"#72e2c9",tagBg:"#d6f7ee",tagInk:"#08574f",
+    label:"Security",headline:"Password changed",action,panel:tip,tip:"Sign in again with your new password.",footer});
+  return {subject,text:[action,tip,footer].join("\n\n"),html};
+}
+
+module.exports = {alertTemplate,locationText,verificationTemplate,passwordChangedTemplate};

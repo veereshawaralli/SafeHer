@@ -47,6 +47,17 @@ test("PostgreSQL partitions accounts and competing workers claim a check-in once
       assert.equal((await store.findByEmail(email)).passwordHash,"hash");
       assert.equal(await store.create("Duplicate",email.toUpperCase(),"hash"),null);
     }
+    const account=await store.findById(ids[0]);
+    const pending=await signup.prepareReset(account.email,"local",store.findByEmail);
+    await pending.deliver();
+    const check=()=>signup.verifyReset(account.email,pending.challenge,code,account);
+    assert.deepEqual((await Promise.all([check(),check()])).sort(),[false,true]);
+    assert.equal(account.sessionVersion,0);
+    assert.equal(await store.changePassword(account.id,0,"new-hash"),true);
+    assert.equal(await store.changePassword(account.id,0,"stale-hash"),false);
+    assert.equal((await store.findByEmail(account.email)).passwordHash,"new-hash");
+    assert.equal((await store.findById(account.id)).sessionVersion,1);
+    assert.equal((await store.findById(ids[1])).sessionVersion,0);
     const c={id:randomUUID(),name:"Tester",phone:"",email:"demo@example.invalid",whatsappOptIn:false};
     await store.addContact(ids[0],c);
     assert.equal(await store.setOptIn(ids[1],c.id,true),0);

@@ -455,10 +455,15 @@ const codeInput = document.getElementById("auth-otp");
 const emailInput = document.getElementById("auth-email");
 const passwordInput = document.getElementById("auth-password");
 const nameInput = document.getElementById("auth-name");
+const forgot = document.getElementById("forgot-password");
+const newPassword = document.getElementById("new-password");
+const confirmPassword = document.getElementById("confirm-password");
+const authInputs = [nameInput,emailInput,passwordInput,codeInput,newPassword,confirmPassword];
+const codeStep = () => authMode==="verify" || authMode==="reset";
 let challenge = "", resendAt = 0, busy = false;
 
 function updateResend() {
-  if (authMode !== "verify") return;
+  if (!codeStep()) return;
   const seconds = Math.max(0,Math.ceil((resendAt-Date.now())/1000));
   resend.disabled = busy || seconds>0;
   resend.textContent = seconds ? "Resend code in " + seconds + "s" : "Resend code";
@@ -468,22 +473,33 @@ setInterval(updateResend,1000);
 function setAuthMode(mode) {
   authMode = mode;
   const verifying = mode === "verify", registering = mode === "register";
-  if (!verifying) challenge = "";
+  const requesting = mode === "forgot", resetting = mode === "reset";
+  if (!codeStep()) challenge = "";
   codeInput.value = "";
-  document.getElementById("auth-fields").hidden = verifying;
+  if (!resetting) newPassword.value = confirmPassword.value = "";
+  if (requesting || resetting) passwordInput.value = "";
+  document.getElementById("auth-fields").hidden = codeStep();
   document.getElementById("auth-name-row").hidden = !registering;
-  document.getElementById("otp-row").hidden = !verifying;
-  document.getElementById("auth-title").textContent = verifying ? "Verify your email" :
+  document.getElementById("auth-password-row").hidden = requesting;
+  forgot.hidden = mode !== "login";
+  document.getElementById("otp-row").hidden = !codeStep();
+  document.getElementById("reset-fields").hidden = !resetting;
+  document.getElementById("auth-title").textContent = requesting ? "Forgot password?" :
+    resetting ? "Reset your password" : verifying ? "Verify your email" :
     registering ? "Create your account" : "Log in";
-  document.getElementById("auth-hint").textContent = verifying
-    ? "Enter the six-digit code sent to " + emailInput.value.trim() + ". It expires in 10 minutes. Check your spam folder too."
+  document.getElementById("auth-hint").textContent = requesting
+    ? "Enter the email you used to sign up. We’ll send a six-digit reset code if it matches an account."
+    : resetting ? "If an account exists for " + emailInput.value.trim() +
+      ", check your inbox or spam folder. The latest code expires in 10 minutes. Resetting signs you out on all devices."
+    : verifying ? "Enter the six-digit code sent to " + emailInput.value.trim() + ". It expires in 10 minutes. Check your spam folder too."
     : registering ? "We’ll email you a one-time code to verify your address." :
     "Sign in to manage your private contacts and journey timer.";
   document.getElementById("password-label").textContent = registering ? "Password (at least 8 characters)" : "Password";
   passwordInput.autocomplete = registering ? "new-password" : "current-password";
-  authSubmit.textContent = verifying ? "Verify and create account" : registering ? "Send verification code" : "Log in";
-  authSwitch.textContent = verifying ? "Edit sign-up details" : registering ? "I already have an account" : "Create a new account";
-  resend.hidden = !verifying;
+  authSubmit.textContent = requesting ? "Send reset code" : resetting ? "Reset password" : verifying ? "Verify and create account" : registering ? "Send verification code" : "Log in";
+  authSwitch.textContent = requesting || resetting ? "Back to log in" : verifying ? "Edit sign-up details" : registering ? "I already have an account" : "Create a new account";
+  resend.hidden = !codeStep();
+  authMsg.classList.remove("success");
   updateResend();
   authMsg.textContent = "";
 
@@ -518,44 +534,84 @@ function logout() {
   setAuthMode("login");
 }
 
+forgot.addEventListener("click",()=>{
+  setAuthMode("forgot");
+  emailInput.focus();
+});
 authSwitch.addEventListener("click", () => {
-  setAuthMode(authMode === "register" ? "login" : "register");
+  setAuthMode(authMode === "login" || authMode === "verify" ? "register" : "login");
   if (authMode === "login") passwordInput.value = "";
 });
 
+const authPaths = {
+  login:"/api/login", register:"/api/register", verify:"/api/register/verify",
+  forgot:"/api/password/forgot", reset:"/api/password/reset"
+};
+
 async function submitAuth(resending=false) {
-  if (busy || (resending && (authMode!=="verify" || Date.now()<resendAt))) return;
-  const action = resending ? "register" : authMode;
-  const body = {email:emailInput.value.trim(),password:passwordInput.value};
-  if (action!=="login") body.name = nameInput.value.trim();
-  if (action==="verify") {
+  if (busy || (resending && (!codeStep() || Date.now()<resendAt))) return;
+  const initialMode=authMode;
+  const action = resending ? (authMode==="reset" ? "forgot" : "register") : authMode;
+  const body = {email:emailInput.value.trim()};
+  authMsg.classList.remove("success");
+  authMsg.textContent="";
+  if (action==="forgot" && (!body.email || !emailInput.checkValidity())) {
+    authMsg.textContent="Enter a valid email address.";
+    emailInput.focus();
+    return;
+  }
+  if (action==="register" || action==="verify") body.name=nameInput.value.trim();
+  if (action!=="forgot") body.password=action==="reset" ? newPassword.value : passwordInput.value;
+  if (action==="verify" || action==="reset") {
     body.challenge=challenge;
     body.code=codeInput.value.trim();
     if (!/^\d{6}$/.test(body.code)) {
       authMsg.textContent="Enter the six digits from your email.";
+      codeInput.focus();
       return;
     }
   }
-  busy = authSubmit.disabled = authSwitch.disabled = true;
-  for (const input of [nameInput,emailInput,passwordInput,codeInput]) input.readOnly=true;
+  if (action==="reset") {
+    if (body.password.length<8) {
+      authMsg.textContent="Use at least 8 characters for your new password.";
+      newPassword.focus();
+      return;
+    }
+    if (body.password!==confirmPassword.value) {
+      authMsg.textContent="Passwords don’t match. Please confirm your new password.";
+      confirmPassword.focus();
+      return;
+    }
+  }
+  busy = authSubmit.disabled = authSwitch.disabled = forgot.disabled = true;
+  for (const input of authInputs) input.readOnly=true;
   updateResend();
-  authMsg.textContent="";
   const label=authSubmit.textContent;
-  authSubmit.textContent=action==="register" ? "Sending…" : action==="verify" ? "Verifying…" : "Signing in…";
+  authSubmit.textContent=({register:"Sending…",forgot:"Sending…",verify:"Verifying…",
+    reset:"Resetting…",login:"Signing in…"})[action];
   try {
-    const res=await fetch(action==="verify" ? "/api/register/verify" : "/api/"+action, {
+    const res=await fetch(authPaths[action], {
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
     });
     const data=await res.json();
     if (!res.ok) {
       authMsg.textContent=data.error || "Could not complete your request.";
-      if (action==="verify") codeInput.select();
+      if (codeStep() && !resending) codeInput.select();
       return;
     }
-    if (action==="register") {
+    if (action==="register" || action==="forgot") {
       challenge=data.challenge;
       resendAt=Date.now()+60000;
-      setAuthMode("verify");
+      setAuthMode(action==="forgot" ? "reset" : "verify");
+      if (resending) authMsg.textContent="Use the latest code from your email.";
+      codeInput.focus();
+      return;
+    }
+    if (action==="reset") {
+      setAuthMode("login");
+      authMsg.classList.add("success");
+      authMsg.textContent="Password reset. Log in with your new password.";
+      passwordInput.focus();
       return;
     }
     token=data.token;
@@ -566,18 +622,23 @@ async function submitAuth(resending=false) {
   } catch {
     authMsg.textContent="Could not confirm your request. Check your connection and try again.";
   } finally {
-    busy = authSubmit.disabled = authSwitch.disabled = false;
-    for (const input of [nameInput,emailInput,passwordInput,codeInput]) input.readOnly=false;
-    if (authMode==="verify") codeInput.focus();
-    if (authMode===action || resending) authSubmit.textContent=label;
+    busy = authSubmit.disabled = authSwitch.disabled = forgot.disabled = false;
+    for (const input of authInputs) input.readOnly=false;
+    if (authMode===initialMode) authSubmit.textContent=label;
     updateResend();
   }
 }
 authSubmit.addEventListener("click",()=>submitAuth());
 resend.addEventListener("click",()=>submitAuth(true));
-for (const input of [passwordInput,codeInput]) input.addEventListener("keydown",e=>{
-  if (e.key==="Enter") submitAuth();
-});
+for (const input of [passwordInput,codeInput,confirmPassword,emailInput,newPassword]) {
+  input.addEventListener("keydown",e=>{
+    if (e.key!=="Enter") return;
+    if (input===emailInput && authMode!=="forgot") return passwordInput.focus();
+    if (input===codeInput && authMode==="reset") return newPassword.focus();
+    if (input===newPassword) return confirmPassword.focus();
+    submitAuth();
+  });
+}
 document.getElementById("logout-btn").addEventListener("click", logout);
 
 // On page load: if we already have a token, check it and go straight in.

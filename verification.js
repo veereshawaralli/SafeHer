@@ -67,27 +67,62 @@ function validEmail(email) {
 function verifier(storage,secret,send,clock=Date.now) {
   const hash=(...parts)=>createHmac("sha256",secret).update(JSON.stringify(parts)).digest("hex");
   const limit=(kind,key,max,minutes)=>storage.limit(hash("limit",kind,key),max,clock(),minutes*minute);
+  // Purpose-specific keys keep signup and reset codes independent in the same store.
+  function codeKey(email,reset) {
+    return hash(reset ? "reset-address" : "address",email);
+  }
+  function digest(email,challenge,code,reset,user) {
+    return reset ? hash("reset",email,challenge,code,user?.id,user?.sessionVersion)
+                 : hash("signup",email,challenge,code);
+  }
+  async function prepare(email,ip,findUser) {
+    const reset=Boolean(findUser);
+    const purpose=reset ? "reset" : "signup";
+    if (!await limit(purpose+"-ip",ip,30,15) ||
+        !await limit(reset ? "reset-resend" : "resend",email,1,1) ||
+        !await limit(purpose+"-address",email,5,60)) {
+      return {status:429,error:"Please wait before requesting another code."};
+    }
+    const user=reset ? await findUser(email) : null;
+    const challenge=randomBytes(24).toString("hex");
+    const code=String(randomInt(1000000)).padStart(6,"0");
+    const address=codeKey(email,reset);
+    // Unknown addresses follow the same database path. A code issued without
+    // an account ID cannot be used against an account created later.
+    await storage.issue(address,challenge,digest(email,challenge,code,reset,user),clock()+TTL);
+    const {subject,text,html}=verificationTemplate(code,TTL/minute,reset);
+    async function deliver() {
+      if (reset && !user) return;
+      let result;
+      try { result=await send(email,subject,text,html); }
+      catch { result="unknown"; }
+      if (result!=="accepted") await storage.discard(address,challenge);
+      return result;
+    }
+    return {status:202,challenge,deliver};
+  }
+  async function consume(email,challenge,code,reset,user) {
+    if (typeof challenge!=="string" || !/^[a-f0-9]{48}$/.test(challenge) ||
+        typeof code!=="string" || !/^\d{6}$/.test(code)) return false;
+    return storage.consume(codeKey(email,reset),challenge,digest(email,challenge,code,reset,user),clock());
+  }
   return {
     limit,
     async request(email,ip) {
-      if (!await limit("signup-ip",ip,30,15) || !await limit("resend",email,1,1) ||
-          !await limit("signup-address",email,5,60)) return {status:429,error:"Please wait before requesting another code."};
-      const challenge=randomBytes(24).toString("hex");
-      const code=String(randomInt(1000000)).padStart(6,"0");
-      const address=hash("address",email);
-      await storage.issue(address,challenge,hash("signup",email,challenge,code),clock()+TTL);
-      const {subject,text,html}=verificationTemplate(code,TTL/minute);
-      const result=await send(email,subject,text,html);
-      if (result!=="accepted") {
-        await storage.discard(address,challenge);
+      const {deliver,...response}=await prepare(email,ip);
+      if (deliver && await deliver()!=="accepted") {
         return {status:503,error:"Could not send a verification email. Check the address and try again in one minute."};
       }
-      return {status:202,challenge};
+      return response;
     },
-    async verify(email,challenge,code) {
-      if (typeof challenge!=="string" || !/^[a-f0-9]{48}$/.test(challenge) ||
-          typeof code!=="string" || !/^\d{6}$/.test(code)) return false;
-      return storage.consume(hash("address",email),challenge,hash("signup",email,challenge,code),clock());
+    verify(email,challenge,code) { return consume(email,challenge,code,false); },
+    prepareReset(email,ip,findUser) {
+      if (typeof findUser!=="function") throw new TypeError("Account lookup required");
+      return prepare(email,ip,findUser);
+    },
+    async verifyReset(email,challenge,code,user) {
+      const valid=await consume(email,challenge,code,true,user);
+      return Boolean(user && valid);
     }
   };
 }

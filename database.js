@@ -22,9 +22,15 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS contacts_owner ON contacts(owner);
   `);
+  // Existing signed sessions start at version zero until the password changes.
+  if (!db.prepare("PRAGMA table_info(users)").all().some(c=>c.name==="session_version")) {
+    db.exec("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0");
+  }
+  const reset = db.prepare(`UPDATE users SET passwordHash=?,session_version=session_version+1
+    WHERE id=? AND session_version=?`);
   const insert = db.prepare("INSERT INTO users(id,name,email,passwordHash) VALUES(?,?,?,?) ON CONFLICT(email) DO NOTHING");
-  const login = db.prepare("SELECT id,name,email,passwordHash FROM users WHERE email=?");
-  const account = db.prepare("SELECT id,name,email FROM users WHERE id=?");
+  const login = db.prepare("SELECT id,name,email,passwordHash,session_version AS sessionVersion FROM users WHERE email=?");
+  const account = db.prepare("SELECT id,name,email,session_version AS sessionVersion FROM users WHERE id=?");
   const list = db.prepare("SELECT id,name,phone,email,whatsappOptIn FROM contacts WHERE owner=? ORDER BY rowid");
   const add = db.prepare("INSERT INTO contacts(owner,id,name,phone,email,whatsappOptIn) VALUES(?,?,?,?,?,?)");
   const consent = db.prepare("UPDATE contacts SET whatsappOptIn=? WHERE owner=? AND id=?");
@@ -36,6 +42,7 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
       const id = randomBytes(12).toString("hex");
       return insert.run(id,name,email,hash).changes ? {id,name,email} : null;
     },
+    changePassword(id,version,hash) { return reset.run(hash,id,version).changes===1; },
     findByEmail(email) { return login.get(email); },
     findById(id) {
       const user = account.get(id);

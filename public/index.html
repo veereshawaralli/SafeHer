@@ -27,12 +27,21 @@
         </div>
         <label for="auth-email">Email</label>
         <input id="auth-email" type="email" autocomplete="email" maxlength="254">
-        <label id="password-label" for="auth-password">Password</label>
-        <input id="auth-password" type="password" autocomplete="current-password">
+        <div id="auth-password-row">
+          <label id="password-label" for="auth-password">Password</label>
+          <input id="auth-password" type="password" autocomplete="current-password">
+          <button id="forgot-password" type="button" class="link-btn">Forgot password?</button>
+        </div>
       </div>
       <div id="otp-row" hidden>
         <label for="auth-otp">Email verification code</label>
         <input id="auth-otp" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" aria-describedby="auth-hint">
+      </div>
+      <div id="reset-fields" hidden>
+        <label for="new-password">New password (at least 8 characters)</label>
+        <input id="new-password" type="password" autocomplete="new-password">
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" type="password" autocomplete="new-password">
       </div>
       <button id="auth-submit" type="button" class="primary">Log in</button>
       <button id="otp-resend" class="link-btn" type="button" hidden>Resend code</button>

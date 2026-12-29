@@ -2,6 +2,7 @@ require("dotenv").config();
 const express = require("express");
 const path = require("path");
 const alerts = require("./alerts").createAlerts();
+const {passwordChangedTemplate}=require("./alert-templates");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const hosted = process.env.NODE_ENV === "production" || !!process.env.RENDER;
@@ -37,7 +38,7 @@ app.use(express.json({limit:"16kb"}));
 app.use(express.static(path.join(__dirname, "public")));
 
 function makeToken(user) {
-  return jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: "7d" });
+  return jwt.sign({ id: user.id, version:user.sessionVersion ?? 0 }, JWT_SECRET, { expiresIn: "7d" });
 }
 
 // Express 4 does not catch errors inside async routes, so wrap them.
@@ -50,12 +51,12 @@ async function auth(req, res, next) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
   if (!token) return res.status(401).json({ error: "Please log in." });
 
-  let id;
-  try { id = jwt.verify(token, JWT_SECRET).id; }
+  let session;
+  try { session = jwt.verify(token, JWT_SECRET); }
   catch { return res.status(401).json({error:"Please log in again."}); }
   try {
-    const user = await store.findById(id);
-    if (!user) return res.status(401).json({ error: "Please log in again." });
+    const user = await store.findById(session.id);
+    if (!user || (session.version ?? 0)!==user.sessionVersion) return res.status(401).json({ error: "Please log in again." });
     req.user = user;
     next();
   } catch (err) {
@@ -70,14 +71,15 @@ app.get("/api/config", (req,res) => {
 
 // Registration has two steps. Never accept a client assertion of email ownership.
 const normalize = input => typeof input === "string" ? input.trim().toLowerCase() : "";
+const passwordRule="Use a password with at least 8 characters and at most 72 bytes.";
+const validPassword=password=>typeof password==="string" && password.length>=8 && Buffer.byteLength(password)<=72;
 function credentials(body = {}) {
   const email = normalize(body.email);
   const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g," ") : "";
   const password = body.password;
   if (!name || name.length>80 || !validEmail(email))
     return {error:"Enter your name (up to 80 characters) and a valid email address."};
-  if (typeof password!=="string" || password.length<8 || Buffer.byteLength(password)>72)
-    return {error:"Use a password with at least 8 characters and at most 72 bytes."};
+  if (!validPassword(password)) return {error:passwordRule};
   return {email,name,password};
 }
 app.post("/api/register", wrap(async (req,res)=>{
@@ -103,13 +105,48 @@ app.post("/api/register/verify", wrap(async(req,res)=>{
   res.status(201).json({token:makeToken(user),user:{name:user.name,email:user.email}});
 }));
 
+// Respond before contacting Brevo so mail latency and provider failures cannot
+// tell the caller which addresses are registered. Never serialize the mail job.
+app.post("/api/password/forgot",wrap(async(req,res)=>{
+  const email=normalize(req.body?.email);
+  if (!validEmail(email)) return res.status(400).json({error:"Enter a valid email address."});
+  if (!alerts.otpEnabled) return res.status(503).json({error:"Password reset is temporarily unavailable."});
+  const {status,challenge,error,deliver}=await signup.prepareReset(email,req.ip,store.findByEmail);
+  if (!deliver) return res.status(status).json({error});
+  res.status(202).json({challenge});
+  deliver().then(result=>{
+    if (result && result!=="accepted") console.warn("Password reset email could not be confirmed.");
+  }).catch(()=>console.error("Password reset email processing failed."));
+}));
+
+app.post("/api/password/reset",wrap(async(req,res)=>{
+  const {challenge,code,password}=req.body || {};
+  const email=normalize(req.body?.email);
+  const invalid=()=>res.status(400).json({error:"Invalid or expired code. Use the latest reset email or request a new code."});
+  if (!validEmail(email)) return invalid();
+  if (!validPassword(password)) return res.status(400).json({error:passwordRule});
+  if (!await signup.limit("reset-verify-ip",req.ip,60,15))
+    return res.status(429).json({error:"Too many attempts. Try again later."});
+  const user=await store.findByEmail(email);
+  if (!await signup.verifyReset(email,challenge,code,user)) return invalid();
+  const hash=await bcrypt.hash(password,10);
+  if (!await store.changePassword(user.id,user.sessionVersion,hash)) return invalid();
+  res.json({ok:true});
+  // A delivery failure here must not undo a successful password change.
+  const notice=passwordChangedTemplate();
+  alerts.sendBrevo(email,notice.subject,notice.text,notice.html).then(result=>{
+    if (result!=="accepted") console.warn("Password change notification could not be confirmed.");
+  }).catch(()=>console.error("Password change notification failed."));
+}));
+
 app.post("/api/login", wrap(async (req, res) => {
   const email = normalize(req.body.email);
   const password = typeof req.body.password==="string" ? req.body.password : "";
-  if (!await signup.limit("login-ip",req.ip,60,15) || !await signup.limit("login",email,15,15))
-    return res.status(429).json({error:"Too many login attempts. Please try later."});
-
+  const limited=()=>res.status(429).json({error:"Too many login attempts. Please try later."});
+  if (!await signup.limit("login-ip",req.ip,60,15)) return limited();
   const user = await store.findByEmail(email);
+  // A successful reset starts a fresh per-account login attempt budget.
+  if (!await signup.limit("login",[email,user?.sessionVersion ?? 0],15,15)) return limited();
   if (!user || !await bcrypt.compare(password, user.passwordHash)) {
     return res.status(401).json({ error: "Wrong email or password." });
   }

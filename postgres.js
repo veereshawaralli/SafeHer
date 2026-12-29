@@ -29,6 +29,7 @@ async function openPostgres(uri) {
       CREATE TABLE IF NOT EXISTS safeher.users (
         id text PRIMARY KEY, name text NOT NULL, email text NOT NULL UNIQUE, password_hash text NOT NULL
       );
+      ALTER TABLE safeher.users ADD COLUMN IF NOT EXISTS session_version integer NOT NULL DEFAULT 0;
       CREATE TABLE IF NOT EXISTS safeher.contacts (
         id text PRIMARY KEY, owner text NOT NULL REFERENCES safeher.users ON DELETE CASCADE,
         name text NOT NULL, phone text NOT NULL, email text NOT NULL,
@@ -46,7 +47,7 @@ async function openPostgres(uri) {
     `);
   } catch (err) { await pool.end(); throw err; }
   async function findById(id) {
-    const {rows} = await query(`SELECT u.id,u.name,u.email,
+    const {rows} = await query(`SELECT u.id,u.name,u.email,u.session_version AS "sessionVersion",
         COALESCE((SELECT json_agg(json_build_object(
           'id',c.id,'name',c.name,'phone',c.phone,'email',c.email,'whatsappOptIn',c.opted_in)
           ORDER BY c.created_at,c.id) FROM safeher.contacts c WHERE c.owner=u.id),'[]'::json) AS contacts
@@ -62,8 +63,13 @@ async function openPostgres(uri) {
         [id,name,email,hash]);
       return r.rows[0] || null;
     },
+    async changePassword(id,version,hash) {
+      const r=await query(`UPDATE safeher.users SET password_hash=$3,session_version=session_version+1
+        WHERE id=$1 AND session_version=$2`,[id,version,hash]);
+      return r.rowCount===1;
+    },
     async findByEmail(email) {
-      return (await query('SELECT id,name,email,password_hash AS "passwordHash" FROM safeher.users WHERE email=lower($1)',[email])).rows[0];
+      return (await query('SELECT id,name,email,session_version AS "sessionVersion",password_hash AS "passwordHash" FROM safeher.users WHERE email=lower($1)',[email])).rows[0];
     },
     findById,
     async addContact(owner,c) {

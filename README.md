@@ -23,6 +23,12 @@ Keep the terminal open. Press Ctrl+C to stop. For later launches just run **npm 
 
 The first local start creates **safeher.db** beside package.json. SQLite is built into Node.js. No separate database service is needed. Accounts, password hashes, contacts and consent settings persist across restarts. The original MongoDB data is not imported. The database contains private contact details in plain text. Protect both files and keep them out of Git. Stop the server before making a private backup.
 
+## Reset a forgotten password
+
+Choose **Forgot password?** on the login screen. Enter the address you registered with and keep the reset page open. Enter the latest six-digit code from Brevo, type the new password twice and select **Reset password**. Then log in again. SafeHer sends a confirmation email when the password changes.
+
+Reset codes expire after ten minutes or five incorrect attempts. You can request a new code after one minute, up to five per address per hour. Signup codes and password reset codes are separate. Resetting the password signs out existing sessions without changing contacts or cancelling active journeys. Both SQLite and PostgreSQL update existing accounts automatically on startup. This uses the same Brevo settings as signup.
+
 ## Test with your own contact details
 
 Add a test contact with name, email and phone. Use a consenting tester and select the automatic alert checkbox. For an existing contact choose **Enable auto**.
