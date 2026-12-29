@@ -1,3 +1,4 @@
+const verification = require("./verification");
 const { DatabaseSync } = require("node:sqlite");
 const { randomBytes } = require("node:crypto");
 const path = require("node:path");
@@ -9,6 +10,7 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
   db.exec(`
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 5000;
+    ${verification.schema(false)}
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE COLLATE NOCASE, passwordHash TEXT NOT NULL
@@ -28,6 +30,7 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
   const consent = db.prepare("UPDATE contacts SET whatsappOptIn=? WHERE owner=? AND id=?");
   const remove = db.prepare("DELETE FROM contacts WHERE owner=? AND id=?");
   return {
+    verification: verification.verificationStore(db),
     create(name,email,hash) {
       // Keep the 24-character account ID format expected by WhatsApp settings.
       const id = randomBytes(12).toString("hex");

@@ -274,3 +274,8 @@ footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
 #contact-list li { align-items: stretch; flex-direction: column; }
 .row-actions { flex-wrap: wrap; }
 .mini.wa { background:#096454; border-color:#096454; }
+
+#auth-hint {overflow-wrap:anywhere}
+#auth-otp {font-size:1.55rem; letter-spacing:.35em; text-align:center; font-variant-numeric:tabular-nums}
+#otp-resend:not([hidden]) {display:block}
+#auth-screen button:disabled {opacity:.65; cursor:default}

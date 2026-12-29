@@ -18,20 +18,23 @@
 
     <section id="auth-screen" class="blue" hidden>
       <h2 id="auth-title">Log in</h2>
-      <p class="hint">Sign in to manage your private contacts and journey timer.</p>
-      <div id="auth-name-row" hidden>
-        <label for="auth-name">Your name</label>
-        <input id="auth-name" type="text" autocomplete="name">
+      <p id="auth-hint" class="hint">Sign in to manage your private contacts and journey timer.</p>
+      <div id="auth-fields">
+        <div id="auth-name-row" hidden>
+          <label for="auth-name">Your name</label>
+          <input id="auth-name" type="text" autocomplete="name" maxlength="80">
+        </div>
+        <label for="auth-email">Email</label>
+        <input id="auth-email" type="email" autocomplete="email" maxlength="254">
+        <label id="password-label" for="auth-password">Password</label>
+        <input id="auth-password" type="password" autocomplete="current-password">
       </div>
-      <div id="invite-row" hidden>
-        <label for="invite">Private registration code</label>
-        <input id="invite" type="password" autocomplete="off">
+      <div id="otp-row" hidden>
+        <label for="auth-otp">Email verification code</label>
+        <input id="auth-otp" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" aria-describedby="auth-hint">
       </div>
-      <label for="auth-email">Email</label>
-      <input id="auth-email" type="email" autocomplete="email">
-      <label for="auth-password">Password (at least 6 characters)</label>
-      <input id="auth-password" type="password" autocomplete="current-password">
       <button id="auth-submit" type="button" class="primary">Log in</button>
+      <button id="otp-resend" class="link-btn" type="button" hidden>Resend code</button>
       <button id="auth-switch" type="button" class="link-btn">Create a new account</button>
       <p id="auth-msg" role="status"></p>
     </section>
@@ -47,7 +50,6 @@
       <div id="channel-hint"></div>
       <details><summary>WhatsApp setup</summary>
         <p>Only enable automatic messages after the recipient agrees to receive SOS and missed check-ins, including your location. Ask them to message the configured WhatsApp sender within the last 24 hours.</p>
-        <p>SafeHer account ID for setup<br><code id="account-id"></code></p>
       </details>
     </div>
     <section class="red">
@@ -60,7 +62,7 @@
 
     <section class="blue">
       <h2>Trusted contacts</h2>
-      <p class="hint">Add an email address and an optional mobile number. Use + and the country code outside India. The Draft button opens WhatsApp for you to press Send.</p>
+      <p class="hint">Ask permission before adding someone. When email is configured, all saved contacts receive alerts with your location. WhatsApp is optional. Use + and the country code outside India. The Draft button opens WhatsApp for you to press Send.</p>
       <div class="add-contact">
         <input id="c-name" type="text" placeholder="Contact name" aria-label="Contact name">
         <input id="c-phone" type="tel" placeholder="Phone, e.g. 98765 43210" aria-label="Contact phone">

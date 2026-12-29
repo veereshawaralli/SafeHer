@@ -50,7 +50,6 @@ async function channelSettings() {
     if (!res.ok) throw new Error();
     const data = await res.json();
     if (session !== token) return;
-    document.getElementById("account-id").textContent = data.accountId;
     const labels = {live:"Cloud API enabled",demo:"simulation only",off:"off",incomplete:"setup incomplete"};
     channelStatus.textContent = "Auto WhatsApp: " + labels[data.whatsapp] +
       " · Email: " + (data.emailEnabled ? data.emailProvider + " configured" : "off");
@@ -457,22 +456,45 @@ const appArea = document.getElementById("app");
 const authMsg = document.getElementById("auth-msg");
 let authMode = "login";
 
-let needsInvite = false;
-fetch("/api/config").then(r=>r.json()).then(data=>{
-  needsInvite = data.inviteRequired;
-  document.getElementById("invite-row").hidden = !needsInvite || authMode !== "register";
-});
+const authSubmit = document.getElementById("auth-submit");
+const authSwitch = document.getElementById("auth-switch");
+const resend = document.getElementById("otp-resend");
+const codeInput = document.getElementById("auth-otp");
+const emailInput = document.getElementById("auth-email");
+const passwordInput = document.getElementById("auth-password");
+const nameInput = document.getElementById("auth-name");
+let challenge = "", resendAt = 0, busy = false;
+
+function updateResend() {
+  if (authMode !== "verify") return;
+  const seconds = Math.max(0,Math.ceil((resendAt-Date.now())/1000));
+  resend.disabled = busy || seconds>0;
+  resend.textContent = seconds ? "Resend code in " + seconds + "s" : "Resend code";
+}
+setInterval(updateResend,1000);
+
 function setAuthMode(mode) {
-  document.getElementById("invite-row").hidden = !needsInvite || mode !== "register";
   authMode = mode;
-  const reg = mode === "register";
-  document.getElementById("auth-name-row").hidden = !reg;
-  document.getElementById("auth-title").textContent = reg ? "Create your account" : "Log in";
-  document.getElementById("auth-submit").textContent = reg ? "Create account" : "Log in";
-  document.getElementById("auth-switch").textContent = reg
-    ? "I already have an account"
-    : "Create a new account";
+  const verifying = mode === "verify", registering = mode === "register";
+  if (!verifying) challenge = "";
+  codeInput.value = "";
+  document.getElementById("auth-fields").hidden = verifying;
+  document.getElementById("auth-name-row").hidden = !registering;
+  document.getElementById("otp-row").hidden = !verifying;
+  document.getElementById("auth-title").textContent = verifying ? "Verify your email" :
+    registering ? "Create your account" : "Log in";
+  document.getElementById("auth-hint").textContent = verifying
+    ? "Enter the six-digit code sent to " + emailInput.value.trim() + ". It expires in 10 minutes. Check your spam folder too."
+    : registering ? "We’ll email you a one-time code to verify your address." :
+    "Sign in to manage your private contacts and journey timer.";
+  document.getElementById("password-label").textContent = registering ? "Password (at least 8 characters)" : "Password";
+  passwordInput.autocomplete = registering ? "new-password" : "current-password";
+  authSubmit.textContent = verifying ? "Verify and create account" : registering ? "Send verification code" : "Log in";
+  authSwitch.textContent = verifying ? "Edit sign-up details" : registering ? "I already have an account" : "Create a new account";
+  resend.hidden = !verifying;
+  updateResend();
   authMsg.textContent = "";
+
 }
 
 function showApp(user) {
@@ -491,7 +513,6 @@ function logout() {
   lastLocation = null;
   optRow.hidden = true;
   autoCheck.checked = false;
-  document.getElementById("account-id").textContent = "";
   channelStatus.textContent = "Checking alert settings…";
   channelHint.textContent = "";
   contactList.replaceChildren();
@@ -503,44 +524,69 @@ function logout() {
   localStorage.removeItem("safeher-token");
   appArea.hidden = true;
   authScreen.hidden = false;
-  document.getElementById("auth-password").value = "";
+  passwordInput.value = nameInput.value = emailInput.value = "";
   setAuthMode("login");
 }
 
-document.getElementById("auth-switch").addEventListener("click", () => {
-  setAuthMode(authMode === "login" ? "register" : "login");
+authSwitch.addEventListener("click", () => {
+  setAuthMode(authMode === "register" ? "login" : "register");
+  if (authMode === "login") passwordInput.value = "";
 });
 
-async function submitAuth() {
-  authMsg.textContent = "";
-  const body = {
-    email: document.getElementById("auth-email").value,
-    password: document.getElementById("auth-password").value,
-  };
-  if (authMode === "register" && needsInvite) body.invite = document.getElementById("invite").value;
-  if (authMode === "register") body.name = document.getElementById("auth-name").value;
-
-  const res = await fetch("/api/" + authMode, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-
-  if (!res.ok) {
-    authMsg.textContent = data.error || "Something went wrong. Try again.";
-    return;
+async function submitAuth(resending=false) {
+  if (busy || (resending && (authMode!=="verify" || Date.now()<resendAt))) return;
+  const action = resending ? "register" : authMode;
+  const body = {email:emailInput.value.trim(),password:passwordInput.value};
+  if (action!=="login") body.name = nameInput.value.trim();
+  if (action==="verify") {
+    body.challenge=challenge;
+    body.code=codeInput.value.trim();
+    if (!/^\d{6}$/.test(body.code)) {
+      authMsg.textContent="Enter the six digits from your email.";
+      return;
+    }
   }
-  document.getElementById("invite").value = "";
-  token = data.token;
-  localStorage.setItem("safeher-token", token);
-  document.getElementById("auth-password").value = "";
-  showApp(data.user);
+  busy = authSubmit.disabled = authSwitch.disabled = true;
+  for (const input of [nameInput,emailInput,passwordInput,codeInput]) input.readOnly=true;
+  updateResend();
+  authMsg.textContent="";
+  const label=authSubmit.textContent;
+  authSubmit.textContent=action==="register" ? "Sending…" : action==="verify" ? "Verifying…" : "Signing in…";
+  try {
+    const res=await fetch(action==="verify" ? "/api/register/verify" : "/api/"+action, {
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)
+    });
+    const data=await res.json();
+    if (!res.ok) {
+      authMsg.textContent=data.error || "Could not complete your request.";
+      if (action==="verify") codeInput.select();
+      return;
+    }
+    if (action==="register") {
+      challenge=data.challenge;
+      resendAt=Date.now()+60000;
+      setAuthMode("verify");
+      return;
+    }
+    token=data.token;
+    localStorage.setItem("safeher-token",token);
+    passwordInput.value="";
+    setAuthMode("login");
+    showApp(data.user);
+  } catch {
+    authMsg.textContent="Could not confirm your request. Check your connection and try again.";
+  } finally {
+    busy = authSubmit.disabled = authSwitch.disabled = false;
+    for (const input of [nameInput,emailInput,passwordInput,codeInput]) input.readOnly=false;
+    if (authMode==="verify") codeInput.focus();
+    if (authMode===action || resending) authSubmit.textContent=label;
+    updateResend();
+  }
 }
-
-document.getElementById("auth-submit").addEventListener("click", submitAuth);
-document.getElementById("auth-password").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") submitAuth();
+authSubmit.addEventListener("click",()=>submitAuth());
+resend.addEventListener("click",()=>submitAuth(true));
+for (const input of [passwordInput,codeInput]) input.addEventListener("keydown",e=>{
+  if (e.key==="Enter") submitAuth();
 });
 document.getElementById("logout-btn").addEventListener("click", logout);
 

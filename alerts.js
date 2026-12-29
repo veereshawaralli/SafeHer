@@ -27,28 +27,27 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
   const version = env.WHATSAPP_VERSION || "v27.0";
   const sender = env.WHATSAPP_PHONE_NUMBER_ID;
   const token = env.WHATSAPP_TOKEN;
-  const owner = env.WHATSAPP_OWNER_ID;
+  const restricted = Boolean(env.WHATSAPP_ALLOWED?.trim());
   const allowed = new Set((env.WHATSAPP_ALLOWED || "").split(",").map(phoneNumber).filter(Boolean));
   const ready = /^v\d+\.\d+$/.test(version) && /^\d+$/.test(sender || "") && token &&
-    /^[0-9a-f]{24}$/.test(owner || "") && allowed.size && env.JWT_SECRET?.length >= 32 &&
+    (!restricted || allowed.size) && env.JWT_SECRET?.length >= 32 &&
     env.JWT_SECRET !== "change-this-to-a-long-random-text";
   const key = env.BREVO_API_KEY?.trim();
   const from = env.BREVO_SENDER_EMAIL?.trim();
   const brevo = Boolean(key || from);
   const emailEnabled = brevo ? Boolean(key && from && /^[^@\s]+@[^@\s]+$/.test(from))
                              : Boolean(env.EMAIL_USER && env.EMAIL_PASS);
-  const emailAllowed = id => emailEnabled && (!(env.NODE_ENV === "production" || env.RENDER) || (owner && id === owner)) === true;
+  const otpEnabled = brevo && emailEnabled;
   function settings(id) {
     let whatsapp = mode;
     if (!["demo","off","live"].includes(mode) || (mode === "live" && !ready)) whatsapp = "incomplete";
-    else if (mode === "live" && id !== owner) whatsapp = "off";
-    return { accountId: id, whatsapp, emailEnabled:emailAllowed(id),
-      emailProvider: emailAllowed(id) ? (brevo ? "Brevo" : "SMTP") : null };
+    return { whatsapp, emailEnabled,
+      emailProvider: emailEnabled ? (brevo ? "Brevo" : "SMTP") : null };
   }
   function eligible(id, phone) {
     const n = phoneNumber(phone);
     const current = settings(id).whatsapp;
-    return !!n && (current === "demo" || (current === "live" && allowed.has(n)));
+    return !!n && (current === "demo" || (current === "live" && (!restricted || allowed.has(n))));
   }
   async function sendOne(to, body) {
     try {
@@ -85,6 +84,7 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
     return result;
   }
   async function sendBrevo(to, subject, text) {
+    if (!otpEnabled) return "failed";
     try {
       const response = await request("https://api.brevo.com/v3/smtp/email", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
@@ -100,7 +100,7 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
     }
   }
   async function email(id, contacts, subject, text) {
-    const result = { enabled: emailAllowed(id), accepted: 0, failed: 0 };
+    const result = { enabled: emailEnabled, accepted: 0, failed: 0 };
     if (!result.enabled) return result;
     const targets = [...new Set(contacts.map(c => c.email?.trim()).filter(Boolean))];
     if (brevo) {
@@ -133,6 +133,6 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
       (em.unknown || wa.unknown ? "unknown" : wa.simulated && !em.enabled ? "simulated" : "failed");
     return { status, whatsapp: wa, email: em };
   }
-  return { settings, eligible, notify };
+  return { settings, eligible, notify, otpEnabled, sendBrevo };
 }
 module.exports = { createAlerts, phoneNumber, locationText, message };

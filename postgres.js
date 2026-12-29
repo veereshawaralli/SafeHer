@@ -1,3 +1,4 @@
+const verification = require("./verification");
 const {Pool} = require("pg");
 const {randomBytes} = require("node:crypto");
 
@@ -40,6 +41,7 @@ async function openPostgres(uri) {
         claimed_at timestamptz, result jsonb
       );
       CREATE INDEX IF NOT EXISTS journeys_due ON safeher.journeys(status,ends_at);
+      ${verification.schema(true)}
       REVOKE ALL ON ALL TABLES IN SCHEMA safeher FROM PUBLIC;
     `);
   } catch (err) { await pool.end(); throw err; }
@@ -52,6 +54,7 @@ async function openPostgres(uri) {
     return rows[0];
   }
   return {
+    verification: verification.verificationStore(pool,true),
     async create(name,email,hash) {
       const id = randomBytes(12).toString("hex");
       const r = await query(`INSERT INTO safeher.users(id,name,email,password_hash)

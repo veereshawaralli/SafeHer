@@ -17,5 +17,7 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: REGISTRATION_CODE
-        generateValue: true
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false

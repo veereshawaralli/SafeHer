@@ -5,12 +5,12 @@ const alerts = require("./alerts").createAlerts();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const hosted = process.env.NODE_ENV === "production" || !!process.env.RENDER;
-const code = process.env.REGISTRATION_CODE;
+const {verifier,validEmail}=require("./verification");
 const uri = process.env.DATABASE_URL?.trim();
-if (hosted && (!(process.env.JWT_SECRET?.length >= 32) || !(code?.length >= 16) || !uri)) {
-  throw Error("Set JWT_SECRET, REGISTRATION_CODE and DATABASE_URL before hosting.");
+if (hosted && (!(process.env.JWT_SECRET?.length >= 32) || !uri)) {
+  throw Error("Set JWT_SECRET and DATABASE_URL before hosting.");
 }
-let store, journeys;
+let store, journeys, signup;
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || require("node:crypto").randomBytes(32).toString("hex");
@@ -20,6 +20,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 app.disable("x-powered-by");
+if (process.env.RENDER) app.set("trust proxy",1);
 app.use((req,res,next) => {
   res.set("Content-Security-Policy", "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
   res.set("Referrer-Policy","no-referrer");
@@ -31,7 +32,7 @@ app.get("/healthz", async (req,res) => {
   try { res.sendStatus(await store.healthy() ? 200 : 503); }
   catch { res.sendStatus(503); }
 });
-app.get("/api/config",(req,res)=>res.json({inviteRequired:!!code}));
+
 app.use(express.json({limit:"16kb"}));
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -62,34 +63,51 @@ async function auth(req, res, next) {
   }
 }
 
-// ---------- register and login ----------
-app.post("/api/register", wrap(async (req, res) => {
-  if (code && req.body.invite !== code) return res.status(403).json({error:"Enter the private registration code."});
-  const name = (req.body.name || "").trim();
-  const email = (req.body.email || "").trim().toLowerCase();
-  const password = req.body.password || "";
+// Public configuration reports available features, never credentials.
+app.get("/api/config", (req,res) => {
+  res.json({signupEnabled:alerts.otpEnabled, whatsapp:alerts.settings().whatsapp});
+});
 
-  if (!name || !email.includes("@")) {
-    return res.status(400).json({ error: "Enter your name and a valid email." });
-  }
-  if (password.length < 6) {
-    return res.status(400).json({ error: "Password must be at least 6 characters." });
-  }
-  if (await store.findByEmail(email)) {
-    return res.status(409).json({ error: "An account with this email already exists." });
-  }
+// Registration has two steps. Never accept a client assertion of email ownership.
+const normalize = input => typeof input === "string" ? input.trim().toLowerCase() : "";
+function credentials(body = {}) {
+  const email = normalize(body.email);
+  const name = typeof body.name === "string" ? body.name.trim().replace(/\s+/g," ") : "";
+  const password = body.password;
+  if (!name || name.length>80 || !validEmail(email))
+    return {error:"Enter your name (up to 80 characters) and a valid email address."};
+  if (typeof password!=="string" || password.length<8 || Buffer.byteLength(password)>72)
+    return {error:"Use a password with at least 8 characters and at most 72 bytes."};
+  return {email,name,password};
+}
+app.post("/api/register", wrap(async (req,res)=>{
+  const {email,error}=credentials(req.body);
+  if (error) return res.status(400).json({error});
+  if (!alerts.otpEnabled)
+    return res.status(503).json({error:"Email verification is unavailable. Please contact the site administrator."});
+  if (await store.findByEmail(email))
+    return res.status(409).json({error:"An account with this email already exists. Please log in."});
+  const {status,...data}=await signup.request(email,req.ip);
+  res.status(status).json(data);
+}));
 
-  // Never store the real password, only a hash of it.
-  const passwordHash = await bcrypt.hash(password, 10);
-  const user = await store.create(name, email, passwordHash);
-  if (!user) return res.status(409).json({ error: "An account with this email already exists." });
-
-  res.status(201).json({ token: makeToken(user), user: { name: user.name, email: user.email } });
+app.post("/api/register/verify", wrap(async(req,res)=>{
+  const {email,name,password,error}=credentials(req.body);
+  if (error) return res.status(400).json({error});
+  if (!await signup.limit("verify-ip",req.ip,60,15))
+    return res.status(429).json({error:"Too many verification attempts. Please try later."});
+  if (!await signup.verify(email,req.body.challenge,req.body.code))
+    return res.status(400).json({error:"Invalid or expired code. Use the latest email or request a new code."});
+  const user=await store.create(name,email,await bcrypt.hash(password,10));
+  if (!user) return res.status(409).json({error:"Account already created. Please log in."});
+  res.status(201).json({token:makeToken(user),user:{name:user.name,email:user.email}});
 }));
 
 app.post("/api/login", wrap(async (req, res) => {
-  const email = (req.body.email || "").trim().toLowerCase();
-  const password = req.body.password || "";
+  const email = normalize(req.body.email);
+  const password = typeof req.body.password==="string" ? req.body.password : "";
+  if (!await signup.limit("login-ip",req.ip,60,15) || !await signup.limit("login",email,15,15))
+    return res.status(429).json({error:"Too many login attempts. Please try later."});
 
   const user = await store.findByEmail(email);
   if (!user || !await bcrypt.compare(password, user.passwordHash)) {
@@ -115,15 +133,15 @@ app.get("/api/contacts", auth, (req, res) => {
 
 app.post("/api/contacts", auth, wrap(async (req, res) => {
   const { name, phone, email } = req.body;
-  if (typeof name !== "string" || !name.trim() || typeof email !== "string" || !email.trim() || (phone != null && typeof phone !== "string")) {
-    return res.status(400).json({ error: "Name and email are required." });
+  if (typeof name !== "string" || !name.trim() || name.trim().length>80 || !validEmail(normalize(email)) || (phone != null && (typeof phone !== "string" || phone.length>40))) {
+    return res.status(400).json({ error: "Check the contact name, email and phone number." });
   }
-  if (req.user.contacts.length >= 25 && hosted) return res.status(400).json({error:"Demo contact limit reached."});
+  if (req.user.contacts.length >= 25 && hosted) return res.status(400).json({error:"You can save up to 25 trusted contacts."});
   const whatsappOptIn = req.body.whatsappOptIn === true;
   if (whatsappOptIn && !alerts.eligible(req.user.id, phone)) {
     return res.status(400).json({ error: "Check the mobile number and the server’s approved recipient list, or uncheck automatic WhatsApp." });
   }
-  const contact = { id: require("node:crypto").randomUUID(), name, phone: phone || "", email, whatsappOptIn };
+  const contact = { id: require("node:crypto").randomUUID(), name:name.trim(), phone: phone || "", email:normalize(email), whatsappOptIn };
   await store.addContact(req.user.id, contact);
   res.status(201).json(contact);
 }));
@@ -153,6 +171,8 @@ app.post("/api/sos", auth, wrap(async (req, res) => {
     return res.status(400).json({ error: "Add at least one trusted contact first." });
   }
 
+  if (!await signup.limit("sos",req.user.id,6,10))
+    return res.status(429).json({error:"Too many SOS requests. No alert was sent. Call for help directly."});
   const result = await alerts.notify(req.user, "sos", lat, lng);
   res.json(result);
 }));
@@ -172,6 +192,8 @@ app.post("/api/journey/start", auth, wrap(async (req, res) => {
   if (req.user.contacts.length === 0) {
     return res.status(400).json({ error: "Add at least one trusted contact first." });
   }
+  if (!await signup.limit("journey",id,12,10))
+    return res.status(429).json({error:"Too many journey starts. Please try later."});
   const endsAt = Date.now() + Math.round(mins * 60000);
   if (!await journeys.start(id,endsAt,lat,lng))
     return res.status(409).json({error:"Alert submission in progress."});
@@ -194,6 +216,11 @@ app.use((err, req, res, next) => {
 async function start() {
   store = uri ? await require("./postgres").openPostgres(uri)
               : require("./database").openStore(process.env.SQLITE_PATH || undefined);
+  signup = verifier(store.verification,JWT_SECRET,alerts.sendBrevo);
+  if (!alerts.otpEnabled) console.warn("Signup requires BREVO_API_KEY and BREVO_SENDER_EMAIL.");
+  const purge = () => store.verification.purge(Date.now()).catch(()=>console.error("Could not expire verification records."));
+  purge();
+  setInterval(purge, 600000).unref();
   journeys = store.journeys(alerts);
   const server = app.listen(PORT, process.env.HOST || (hosted ? "0.0.0.0" : "127.0.0.1"), () => {
     console.log((uri ? "PostgreSQL" : "SQLite") + " ready. SafeHer listening on port " + server.address().port);

@@ -30,6 +30,16 @@ test("PostgreSQL partitions accounts and competing workers claim a check-in once
       await cleanup.end();
       await store.close();
     });
+    const address=randomUUID()+"@example.invalid";
+    let code;
+    const signup=require("../verification").verifier(store.verification,randomUUID(),async(to,subject,text)=>{
+      code=text.match(/\b\d{6}\b/)[0];
+      return "accepted";
+    });
+    const {challenge}=await signup.request(address,"local");
+    assert.equal((await signup.request(address,"local")).status,429);
+    const consume=()=>signup.verify(address,challenge,code);
+    assert.deepEqual((await Promise.all([consume(),consume()])).sort(),[false,true]);
     for (let i=0;i<2;i++) {
       const email=randomUUID()+"@example.invalid";
       const u=await store.create("Tester",email,"hash");
