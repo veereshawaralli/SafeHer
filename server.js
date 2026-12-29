@@ -11,10 +11,13 @@ const uri = process.env.DATABASE_URL?.trim();
 if (hosted && (!(process.env.JWT_SECRET?.length >= 32) || !uri)) {
   throw Error("Set JWT_SECRET and DATABASE_URL before hosting.");
 }
-let store, journeys, signup;
+const tracking = require("./tracking");
+let store, journeys, signup, shares;
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || require("node:crypto").randomBytes(32).toString("hex");
+
+const origin = tracking.publicOrigin(process.env,PORT);
 
 if (!process.env.JWT_SECRET) {
   console.log("Note: set JWT_SECRET in .env before you share or deploy this app.");
@@ -23,7 +26,8 @@ if (!process.env.JWT_SECRET) {
 app.disable("x-powered-by");
 if (process.env.RENDER) app.set("trust proxy",1);
 app.use((req,res,next) => {
-  res.set("Content-Security-Policy", "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+  const frames = req.path==="/track.html" ? "frame-src https://www.openstreetmap.org; " : "";
+  res.set("Content-Security-Policy", frames + "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
   res.set("Referrer-Policy","no-referrer");
   res.set("X-Content-Type-Options","nosniff");
   if (req.path.startsWith("/api/")) res.set("Cache-Control","no-store");
@@ -196,8 +200,57 @@ app.patch("/api/contacts/:id/whatsapp", auth, wrap(async (req, res) => {
 }));
 
 app.delete("/api/contacts/:id", auth, wrap(async (req, res) => {
+  // Contacts receive a shared link. Removing a recipient must invalidate it.
+  if (req.user.contacts.some(c=>c.id===req.params.id)) await store.locations.revokeAll(req.user.id);
   await store.removeContact(req.user.id, req.params.id);
   res.json({ ok: true });
+}));
+
+// A failed sharing request must never prevent a regular SOS or missed check-in.
+function requestedShare(body) {
+  return origin && body.live===true && tracking.validPoint(body.lat,body.lng) ? tracking.newId() : null;
+}
+async function beginShare(user,kind,id,lat,lng,expires) {
+  if (!id) return null;
+  try {
+    return await store.locations.begin(user,kind,id,lat,lng,expires);
+  } catch {
+    console.warn("Live location unavailable. Keeping the original alert.");
+    return null;
+  }
+}
+function summary(row) {
+  if (!row) return null;
+  const {id,kind,expires,updated}=row;
+  return {id,kind,expires,updated};
+}
+function forContact(row) {
+  return row && {url:shares.link(row),updated:row.updated,expires:row.expires};
+}
+
+app.get("/api/live",auth,wrap(async(req,res)=>{
+  res.json({sessions:await store.locations.active(req.user.id)});
+}));
+
+app.post("/api/live/update",auth,wrap(async(req,res)=>{
+  const {id,lat,lng}=req.body || {};
+  if (!tracking.validId(id) || !tracking.validPoint(lat,lng))
+    return res.status(400).json({error:"Invalid location."});
+  if (!await store.locations.update(req.user.id,id,lat,lng))
+    return res.status(410).json({error:"Sharing ended."});
+  res.json({ok:true});
+}));
+
+app.post("/api/live/stop",auth,wrap(async(req,res)=>{
+  if (!tracking.validId(req.body?.id)) return res.sendStatus(400);
+  await store.locations.stop(req.user.id,req.body.id);
+  res.json({ok:true});
+}));
+
+app.post("/api/live/view",wrap(async(req,res)=>{
+  const point=await shares.view(req.body?.key);
+  if (!point) return res.status(410).json({error:"Link unavailable."});
+  res.json(point);
 }));
 
 // ---------- SOS API ----------
@@ -210,8 +263,9 @@ app.post("/api/sos", auth, wrap(async (req, res) => {
 
   if (!await signup.limit("sos",req.user.id,6,10))
     return res.status(429).json({error:"Too many SOS requests. No alert was sent. Call for help directly."});
-  const result = await alerts.notify(req.user, "sos", lat, lng);
-  res.json(result);
+  const row=await beginShare(req.user,"sos",requestedShare(req.body),lat,lng,Date.now()+tracking.hour);
+  const result = await alerts.notify(req.user, "sos", lat, lng, forContact(row));
+  res.json({...result,live:summary(row)});
 }));
 
 // ---------- Safe-journey timer API ----------
@@ -232,15 +286,20 @@ app.post("/api/journey/start", auth, wrap(async (req, res) => {
   if (!await signup.limit("journey",id,12,10))
     return res.status(429).json({error:"Too many journey starts. Please try later."});
   const endsAt = Date.now() + Math.round(mins * 60000);
-  if (!await journeys.start(id,endsAt,lat,lng))
+  const shareId=requestedShare(req.body);
+  if (!await journeys.start(id,endsAt,lat,lng,shareId))
     return res.status(409).json({error:"Alert submission in progress."});
-  res.json({ status:"active", endsAt });
+  const row=await beginShare(req.user,"journey",shareId,lat,lng,endsAt+tracking.hour);
+  const dispatch=row ? await alerts.notify(req.user,"journey-start",lat,lng,forContact(row)) : null;
+  res.json({status:"active",endsAt,live:summary(row),dispatch});
 }));
 
 app.post("/api/journey/cancel", auth, wrap(async (req,res) => {
   const id = req.user.id;
   if (!await journeys.cancel(id) && (await journeys.get(id)).status !== "none")
     return res.status(409).json({error:"The timer has expired. Alerts may already have been submitted."});
+  // The deleted timer already invalidates its link. Purge the last fix too.
+  await store.locations.purge().catch(()=>console.warn("Location cleanup deferred."));
   res.json({status:"none"});
 }));
 
@@ -258,7 +317,19 @@ async function start() {
   const purge = () => store.verification.purge(Date.now()).catch(()=>console.error("Could not expire verification records."));
   purge();
   setInterval(purge, 600000).unref();
-  journeys = store.journeys(alerts);
+  shares=tracking.sharing(store.locations,JWT_SECRET,origin);
+  journeys = store.journeys({
+    async notify(user,type,lat,lng,id) {
+      if (id && origin) {
+        const row=await store.locations.read(id).catch(()=>null);
+        if (row) return alerts.notify(user,type,row.lat,row.lng,forContact(row));
+      }
+      return alerts.notify(user,type,lat,lng);
+    }
+  });
+  const expire=()=>store.locations.purge().catch(()=>console.warn("Location cleanup deferred."));
+  expire();
+  setInterval(expire,60000).unref();
   const server = app.listen(PORT, process.env.HOST || (hosted ? "0.0.0.0" : "127.0.0.1"), () => {
     console.log((uri ? "PostgreSQL" : "SQLite") + " ready. SafeHer listening on port " + server.address().port);
   });

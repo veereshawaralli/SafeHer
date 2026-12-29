@@ -41,6 +41,8 @@ async function openPostgres(uri) {
         ends_at bigint NOT NULL, status text NOT NULL, lat double precision, lng double precision,
         claimed_at timestamptz, result jsonb
       );
+      ALTER TABLE safeher.journeys ADD COLUMN IF NOT EXISTS share_id text;
+      ${require("./tracking").schema(true)}
       CREATE INDEX IF NOT EXISTS journeys_due ON safeher.journeys(status,ends_at);
       ${verification.schema(true)}
       REVOKE ALL ON ALL TABLES IN SCHEMA safeher FROM PUBLIC;
@@ -55,6 +57,7 @@ async function openPostgres(uri) {
     return rows[0];
   }
   return {
+    locations: require("./tracking").locationStore(pool,true),
     verification: verification.verificationStore(pool,true),
     async create(name,email,hash) {
       const id = randomBytes(12).toString("hex");
@@ -102,10 +105,10 @@ function schedule(query,lookup,alerts) {
          SELECT owner,lat,lng FROM safeher.journeys WHERE status='active' AND ends_at <= $1
          ORDER BY ends_at LIMIT 8 FOR UPDATE SKIP LOCKED
        ) UPDATE safeher.journeys j SET status='submitting', claimed_at=now(), lat=NULL, lng=NULL
-         FROM due WHERE j.owner=due.owner RETURNING j.owner,j.ends_at,due.lat,due.lng`,[Date.now()]);
+         FROM due WHERE j.owner=due.owner RETURNING j.owner,j.ends_at,due.lat,due.lng,j.share_id`,[Date.now()]);
       await Promise.all(rows.map(async row=>{
         let result=null;
-        try { result=await alerts.notify(await lookup(row.owner),"journey",row.lat,row.lng); }
+        try { result=await alerts.notify(await lookup(row.owner),"journey",row.lat,row.lng,row.share_id); }
         catch { /* delivery may be ambiguous */ }
         await query(`UPDATE safeher.journeys SET status=$3,result=$4
           WHERE owner=$1 AND ends_at=$2 AND status='submitting'`,
@@ -122,13 +125,13 @@ function schedule(query,lookup,alerts) {
       const row=(await query("SELECT status,ends_at,result FROM safeher.journeys WHERE owner=$1",[id])).rows[0];
       return row ? {status:row.status,endsAt:Number(row.ends_at),result:row.result} : {status:"none"};
     },
-    async start(id,end,lat,lng) {
-      const r=await query(`INSERT INTO safeher.journeys(owner,ends_at,status,lat,lng)
-        VALUES($1,$2,'active',$3,$4)
+    async start(id,end,lat,lng,shareId=null) {
+      const r=await query(`INSERT INTO safeher.journeys(owner,ends_at,status,lat,lng,share_id)
+        VALUES($1,$2,'active',$3,$4,$5)
         ON CONFLICT(owner) DO UPDATE SET ends_at=EXCLUDED.ends_at,status='active',
-        lat=EXCLUDED.lat,lng=EXCLUDED.lng,result=NULL,claimed_at=NULL
+        lat=EXCLUDED.lat,lng=EXCLUDED.lng,share_id=EXCLUDED.share_id,result=NULL,claimed_at=NULL
         WHERE safeher.journeys.status <> 'submitting'`,
-        [id,end,Number.isFinite(lat)?lat:null,Number.isFinite(lng)?lng:null]);
+        [id,end,Number.isFinite(lat)?lat:null,Number.isFinite(lng)?lng:null,shareId]);
       return r.rowCount===1;
     },
     async cancel(id) {

@@ -96,7 +96,10 @@ async function loadContacts() {
     del.textContent = "Remove";
     del.className = "mini";
     del.addEventListener("click", async () => {
-      await api("/api/contacts/" + c.id, { method: "DELETE" });
+      if (sharing.hasLinks() && !confirm("Removing this contact will revoke all live links, including those sent to other contacts. Your timer will continue. Remove contact?")) return;
+      const result = await api("/api/contacts/" + c.id, {method:"DELETE"});
+      if (!result.ok) return loadContacts();
+      sharing.sync();
       loadContacts();
     });
 
@@ -113,7 +116,7 @@ async function loadContacts() {
         toggle.className = "mini";
         toggle.textContent = c.whatsappOptIn ? "Turn off auto" : "Enable auto";
         toggle.onclick = async () => {
-          if (!c.whatsappOptIn && !confirm("Has this contact agreed to automatic WhatsApp alerts with your location for SOS and missed check-ins?")) return;
+          if (!c.whatsappOptIn && !confirm("Has this contact agreed to automatic WhatsApp messages with your location for SOS, shared journeys and missed check-ins?")) return;
           toggle.disabled = true;
           try {
             const r = await api("/api/contacts/" + c.id + "/whatsapp", {
@@ -194,22 +197,28 @@ async function sendSOS() {
   setStatus("Getting your location...");
 
   const session = token;
+  const live = document.getElementById("sos-live").checked;
   try {
     const point = await getLocation();
     if (token !== session) return;
     const res = await api("/api/sos", {
       method:"POST", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({lat:point?.lat ?? null,lng:point?.lng ?? null})
+      body: JSON.stringify({live,lat:point?.lat ?? null,lng:point?.lng ?? null})
     });
     const data = await res.json();
     if (token !== session) return;
     if (!res.ok) return setStatus(data.error || "Alert failed.", "error");
+    if (data.live) sharing.start(data.live);
     const w = data.whatsapp;
     const partial = w.skipped || w.failed || w.unknown || w.windowClosed || w.authError || data.email.failed || data.email.unknown;
-    setStatus((point ? "" : "Location unavailable. ") + resultText(data),
-      data.status === "submitted" && !partial ? "ok" : "error");
+    setStatus((live && !data.live ? "Live sharing didn’t start. " : "") +
+      (point ? "" : "Location unavailable. ") + resultText(data),
+      (!live || data.live) && data.status === "submitted" && !partial ? "ok" : "error");
   } catch {
-    if (token === session) setStatus("Request status unknown. Contact someone directly.", "error");
+    if (token === session) {
+      setStatus("Request status unknown. Contact someone directly.", "error");
+      sharing.sync();
+    }
   } finally { sosBtn.disabled = false; }
 }
 
@@ -277,34 +286,49 @@ async function refreshJourney() {
   } finally { refreshPending = false; }
 }
 
-document.getElementById("journey-start").addEventListener("click", async () => {
+document.getElementById("journey-start").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  const session = token;
+  const live = document.getElementById("journey-live").checked;
+  const minutes = document.getElementById("journey-mins").value;
+  button.disabled = true;
   setJourneyMsg("Getting your location...");
-  const location = await getLocation();
-
-  const res = await api("/api/journey/start", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      minutes: document.getElementById("journey-mins").value,
-      lat: location ? location.lat : null,
-      lng: location ? location.lng : null,
-    }),
-  });
-  const data = await res.json();
-
-  if (!res.ok) {
-    setJourneyMsg(data.error || "Could not start the journey.", "error");
-    return;
-  }
-  setJourneyMsg("Journey started. Stay safe!", "ok");
-  showJourney("active", data.endsAt);
+  try {
+    const point = await getLocation();
+    if (session !== token) return;
+    const res = await api("/api/journey/start", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({minutes,live,lat:point?.lat ?? null,lng:point?.lng ?? null})
+    });
+    const data = await res.json();
+    if (session !== token) return;
+    if (!res.ok) return setJourneyMsg(data.error || "Could not start the journey.", "error");
+    sharing.clear("journey");
+    if (data.live) sharing.start(data.live);
+    const detail = data.dispatch ? resultText(data.dispatch) : live ? "Live sharing didn’t start." : "";
+    setJourneyMsg("Journey started. " + detail, live && data.dispatch?.status!=="submitted" ? "error" : "ok");
+    showJourney("active", data.endsAt);
+  } catch {
+    if (session === token) {
+      setJourneyMsg("Could not confirm the journey. Check the timer before trying again.", "error");
+      refreshJourney();
+      sharing.sync();
+    }
+  } finally { button.disabled = false; }
 });
 
 document.getElementById("journey-cancel").addEventListener("click", async () => {
-  const response = await api("/api/journey/cancel", { method: "POST" });
-  if (!response.ok) return setJourneyMsg("Could not cancel. Check the timer status.", "error");
-  setJourneyMsg("Glad you're safe. Timer cancelled.", "ok");
-  showJourney("none");
+  const session = token;
+  try {
+    const response = await api("/api/journey/cancel", { method: "POST" });
+    if (session !== token) return;
+    if (!response.ok) throw Error();
+    sharing.clear("journey");
+    setJourneyMsg("Glad you're safe. Timer cancelled.", "ok");
+    showJourney("none");
+  } catch {
+    if (session === token) setJourneyMsg("Could not confirm cancellation. Check the timer and sharing status.", "error");
+  }
 });
 
 // Update the countdown locally. Poll only for active or pending journeys.
@@ -507,6 +531,7 @@ function setAuthMode(mode) {
 
 function showApp(user) {
   currentUser = user;
+  sharing.sync();
   channelSettings();
   authScreen.hidden = true;
   appArea.hidden = false;
@@ -516,6 +541,7 @@ function showApp(user) {
 }
 
 function logout() {
+  sharing.logout();
   token = null;
   currentUser = null;
   lastLocation = null;
@@ -639,7 +665,13 @@ for (const input of [passwordInput,codeInput,confirmPassword,emailInput,newPassw
     submitAuth();
   });
 }
-document.getElementById("logout-btn").addEventListener("click", logout);
+document.getElementById("logout-btn").addEventListener("click", () => {
+  if (sharing.hasLinks() && !confirm("Logging out pauses updates from this tab. Anyone with a link can still see the last position until it expires. To revoke it first, cancel and use Stop sharing. Log out?")) return;
+  logout();
+});
+window.addEventListener("storage", event => {
+  if (event.key==="safeher-token" && event.newValue!==token) location.reload();
+});
 
 // On page load: if we already have a token, check it and go straight in.
 (async function start() {

@@ -56,10 +56,17 @@
     </div>
 
     <section class="red">
+      <label class="opt"><input type="checkbox" id="sos-live" autocomplete="off">Share live location with this SOS for 1 hour</label>
+      <p class="hint">Anyone with the link can follow you. Keep SafeHer visible and your screen unlocked for updates.</p>
       <button id="sos-btn" type="button">
         <span class="big">SOS</span>
         <span class="small">Request help from my contacts</span>
       </button>
+      <div id="sos-panel" class="sharing" hidden>
+        <strong id="sos-until"></strong>
+        <p id="sos-progress" class="hint" role="status"></p>
+        <button id="sos-stop" class="mini" type="button">Stop SOS sharing</button>
+      </div>
       <p id="sos-status" role="status" aria-live="polite"></p>
     </section>
 
@@ -70,7 +77,7 @@
         <input id="c-name" type="text" placeholder="Contact name" aria-label="Contact name">
         <input id="c-phone" type="tel" placeholder="Phone, e.g. 98765 43210" aria-label="Contact phone">
         <input id="c-email" type="email" placeholder="Email address" aria-label="Contact email">
-        <label class="opt" id="opt-row" hidden><input type="checkbox" id="c-auto">This contact agreed to automatic WhatsApp alerts with my location.</label>
+        <label class="opt" id="opt-row" hidden><input type="checkbox" id="c-auto">This contact agreed to automatic WhatsApp alerts and shared journey updates with my location.</label>
         <button id="add-btn" type="button" class="primary">Add contact</button>
       </div>
       <p id="contact-msg" role="status"></p>
@@ -84,11 +91,18 @@
       <div id="journey-setup">
         <label for="journey-mins">I will arrive in (minutes)</label>
         <input id="journey-mins" type="number" min="1" max="720" value="20">
+        <label class="opt"><input type="checkbox" id="journey-live" autocomplete="off">Send my contacts a live link when I start</label>
+        <p class="hint">Anyone with the link can follow you until you check in or 1 hour after a missed check-in. Keep SafeHer visible and your screen unlocked.</p>
         <button id="journey-start" type="button" class="primary">Start journey</button>
       </div>
       <div id="journey-active" hidden>
         <p id="journey-time" class="countdown">00:00</p>
         <button id="journey-cancel" type="button" class="primary safe">I'm safe, cancel timer</button>
+      </div>
+      <div id="journey-panel" class="sharing" hidden>
+        <strong id="journey-until"></strong>
+        <p id="journey-progress" class="hint" role="status"></p>
+        <button id="journey-stop" class="mini" type="button">Stop journey sharing</button>
       </div>
       <p id="journey-msg" role="status"></p>
     </section>
@@ -145,6 +159,7 @@
     </div>
   </div>
 
+  <script src="sharing.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ This setup is for a college demo. Render Free sleeps after 15 minutes without in
 1. Open the [Supabase dashboard](https://supabase.com/dashboard) and create a **new Free project** called SafeHer. Leave EventHub untouched. Check that your account has a free project slot available.
 2. Choose a region near your web service. Generate and store a strong database password privately. A long random alphanumeric password avoids URI escaping problems.
 3. Once the project is ready, click **Connect**, choose **Session pooler** and copy the PostgreSQL URI on port 5432. Replace the entire password placeholder including brackets with your database password. Percent-encode special characters in the password only. Do not use the project API URL, an anon key or your Supabase login password.
-4. Keep this URI in your password manager until you enter it into Render. Never post it in chat or commit it to GitHub. The server checks TLS certificates and creates the safeher schema and its users, contacts, journeys, signup_codes and request_limits tables. No manual SQL is needed. Keep this schema outside the Supabase Data API's exposed schemas.
+4. Keep this URI in your password manager until you enter it into Render. Never post it in chat or commit it to GitHub. The server checks TLS certificates and creates the safeher schema and its users, contacts, journeys, live_locations, signup_codes and request_limits tables. No manual SQL is needed. Keep this schema outside the Supabase Data API's exposed schemas.
 
 ## 2. Configure the web service
 
@@ -25,6 +25,12 @@ For a new service, choose **New → Web Service** and connect the main branch of
 | BREVO_API_KEY | Private Brevo API key for transactional email |
 | BREVO_SENDER_EMAIL | Verified Brevo sender address without a display name |
 | WHATSAPP_MODE | demo for simulation, off to disable automatic WhatsApp, live for Meta |
+
+### Live location links
+
+Render supplies `RENDER_EXTERNAL_URL` automatically. To use your own domain or if you disabled the onrender.com address, set `PUBLIC_BASE_URL` to your public HTTPS origin, for example `https://safeher.veeresh.tech`. Other production hosts require this setting. Use no path or query. Without a valid address the app still sends ordinary alerts. The server migrates the schema on startup. No map key is needed.
+
+The server stores only the latest live fix per sharing session, separately from the timer’s starting point. A link expires after one hour for SOS or one hour after a missed check-in. Expiry is enforced on every read and write. Cleanup runs at startup and once per minute while awake. Stopping a link deletes its live fix. Never log request bodies or share viewer links publicly. Keep the existing JWT secret stable to preserve links across deployments.
 
 For a Supabase certificate trust error, save the Supabase CA certificate in **Secret Files** as `supabase.crt` and set `NODE_EXTRA_CA_CERTS` to `/etc/secrets/supabase.crt`. Keep TLS verification enabled. Leave PORT to Render.
 

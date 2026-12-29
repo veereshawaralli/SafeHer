@@ -116,8 +116,8 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
     result.failed = targets.length - result.accepted;
     return result;
   }
-  async function notify(user, type, lat, lng) {
-    const alert = alertTemplate(user.name,type,lat,lng);
+  async function notify(user, type, lat, lng, live=null) {
+    const alert = alertTemplate(user.name,type,lat,lng,new Date(),live);
     const [wa, em] = await Promise.all([
       whatsapp(user.id,user.contacts,alert.whatsapp), email(user.contacts,alert)
     ]);

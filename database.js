@@ -20,6 +20,7 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
       name TEXT NOT NULL, phone TEXT NOT NULL, email TEXT NOT NULL,
       whatsappOptIn INTEGER NOT NULL DEFAULT 0 CHECK (whatsappOptIn IN (0,1))
     ) STRICT;
+    ${require("./tracking").schema(false)}
     CREATE INDEX IF NOT EXISTS contacts_owner ON contacts(owner);
   `);
   // Existing signed sessions start at version zero until the password changes.
@@ -36,6 +37,7 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
   const consent = db.prepare("UPDATE contacts SET whatsappOptIn=? WHERE owner=? AND id=?");
   const remove = db.prepare("DELETE FROM contacts WHERE owner=? AND id=?");
   return {
+    locations: require("./tracking").locationStore(db),
     verification: verification.verificationStore(db),
     create(name,email,hash) {
       // Keep the 24-character account ID format expected by WhatsApp settings.

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Shared location · SafeHer</title>
+  <link rel="icon" href="/safeher.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="viewer">
+    <header><img src="/safeher.svg" width="36" height="36" alt=""> SafeHer</header>
+    <section class="teal">
+      <h1 id="title">Shared location</h1>
+      <p id="state" role="status">Checking the link…</p>
+      <noscript>Enable JavaScript to view location updates.</noscript>
+    </section>
+    <div id="fix" hidden>
+      <div class="readout">
+        <strong id="when"></strong>
+        <p id="coords"></p>
+        <a id="maps" target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>
+      </div>
+      <button id="load-map" type="button" class="primary">Show live map</button>
+      <p id="map-notice" class="hint tight">Loading the map shares coordinates with OpenStreetMap. You can also follow the updates above without loading a map.</p>
+      <iframe id="map" title="Latest shared position on OpenStreetMap" referrerpolicy="no-referrer" hidden></iframe>
+      <p id="expiry" class="hint"></p>
+    </div>
+    <footer>Keep this link private. Contact the person directly if you’re concerned. A location update cannot confirm their safety.</footer>
+  </main>
+  <script src="/track.js"></script>
+</body>
+</html>

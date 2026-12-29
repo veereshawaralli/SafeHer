@@ -279,3 +279,25 @@ footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
 #forgot-password:not([hidden]) { display:block; margin:0 0 0 auto; padding:10px 0 4px; }
 #auth-msg.success { color:#096454; }
 #otp-resend:not([hidden]) + #auth-switch { display:block; }
+
+.sharing, .readout {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid #bededb;
+  border-radius: 10px;
+  background: #ecf8f6;
+  color: #075e58;
+}
+.sharing .hint { margin: 6px 0 12px; }
+.sharing .mini { background: white; }
+.viewer { max-width: 660px; padding-top: 40px; }
+.viewer header { display: flex; align-items: center; gap: 10px; font-size: 1.25rem; font-weight: 700; }
+.viewer h1 { font-size: 2rem; line-height: 1.15; margin: 0; }
+.viewer section { margin: 32px 0 22px; }
+.viewer #state { margin: 6px 0; color: #075e58; }
+.viewer #state.warning { color: #9a4615; font-weight: 600; }
+.readout { background: white; border-color: var(--line); color: var(--ink); }
+.readout p { margin: 4px 0 16px; font-variant-numeric: tabular-nums; }
+.readout a { color: var(--blue); font-weight: 600; }
+.viewer iframe { border: 0; border-radius: 12px; width: 100%; height: 350px; margin-bottom: 14px; }
+.viewer footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }

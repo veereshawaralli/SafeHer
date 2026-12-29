@@ -29,6 +29,15 @@ Choose **Forgot password?** on the login screen. Enter the address you registere
 
 Reset codes expire after ten minutes or five incorrect attempts. You can request a new code after one minute, up to five per address per hour. Signup codes and password reset codes are separate. Resetting the password signs out existing sessions without changing contacts or cancelling active journeys. Both SQLite and PostgreSQL update existing accounts automatically on startup. This uses the same Brevo settings as signup.
 
+## Live location sharing
+
+- Check **Share live location** before pressing SOS to send a one-hour link. Without the checkbox the SOS still works as before.
+- For a journey, check **Send my contacts a live link** before starting. This sends an immediate, non-emergency update through the configured alert channels. A missed check-in sends a separate alert with the latest recorded position, its time and the same link. If live sharing is unavailable, the timer uses its original starting point when available.
+- Keep the sending tab visible, online and unlocked. The tab requests a fresh position roughly every eight seconds. Another device can stop sharing but cannot automatically take over sending. Closing the tab or logging out pauses updates and leaves the last position visible until revocation or expiry.
+- **Stop sharing** revokes only that link. Stopping journey sharing leaves the timer running. **I'm safe** cancels the active timer and revokes its link. After a missed check-in, sharing lasts up to one more hour. A new live SOS replaces the previous SOS link. Removing a trusted contact revokes all shared links for that account.
+- Anyone with the link can view it without logging in. Share only with consenting contacts. An alert already delivered may retain a static map link. The live page shows the last update time, warns after 30 seconds without a fix and offers an optional OpenStreetMap view. Opening a map sends coordinates to that map provider.
+- For local testing, links default to localhost. See [hosting instructions](HOSTING.md) for a public address. Use a test contact you control. Verify that both links update when you move, then stop one and confirm that only that link expires.
+
 ## Test with your own contact details
 
 Add a test contact with name, email and phone. Use a consenting tester and select the automatic alert checkbox. For an existing contact choose **Enable auto**.

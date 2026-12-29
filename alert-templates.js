@@ -19,36 +19,47 @@ function escapeHtml(value) {
   return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
-function alertTemplate(name,type,lat,lng,now=new Date()) {
+function alertTemplate(name,type,lat,lng,now=new Date(),live=null) {
   const journey = type === "journey";
   const who = Array.from(String(name || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ")
     .replace(/\s+/g," ").trim()).slice(0,80).join("") || "Your contact";
-  const label = journey ? "Missed check-in" : "SOS alert";
-  const headline = who + (journey ? " missed a check-in" : " needs help");
-  const action = journey ? "Their journey timer expired. Please call them now."
+  const start = type === "journey-start";
+  const label = start ? "Journey started" : journey ? "Missed check-in" : "SOS alert";
+  const headline = who + (start ? " shared a journey" : journey ? " missed a check-in" : " needs help");
+  const action = start ? "This is a location update. No emergency has been reported."
+    : journey ? "Their journey timer expired. Please call them now."
     : "Please call them now and ask if they’re safe.";
-  const when = timeFormat.format(now).replace(/\s+/g," ") + " IST";
+  const stamp = value => timeFormat.format(value).replace(/\s+/g," ") + " IST";
+  const when = stamp(now);
   const url = mapLink(lat,lng);
-  const where = journey ? "Journey starting point" : "Location at SOS";
+  const where = journey && live ? "Last recorded position · " + stamp(live.updated)
+    : journey || start ? "Journey starting point" : "Location at SOS";
   const unavailable = journey ? "No location was recorded at the start of the journey." : "No location was shared with this SOS.";
-  const tip = "Call their personal number. Replies to this alert won’t reach them.";
-  const subject = journey ? "SafeHer • Missed check-in" : "SafeHer • SOS alert";
-  const text = [headline,action,tip,"Alert created " + when,url ? where + "\n" + url : unavailable].join("\n\n");
+  const tip = start ? "Please keep this link private. Replies here won’t reach the traveller."
+    : "Call their personal number. Replies to this alert won’t reach them.";
+  const subject = "SafeHer • " + label;
+  const timing = (start ? "Journey started " : "Alert created ") + when;
+  const note = live ? "Anyone with this link can view updates until " + stamp(live.expires) +
+    " or until sharing stops. Check the last update time." : "";
+  const follow = live ? "View live location\n" + live.url + "\n" + note : "";
+  const text = [headline,action,tip,timing,follow,url ? where + "\n" + url : unavailable].filter(Boolean).join("\n\n");
 
-  // Keep user-entered names from adding WhatsApp formatting or extra lines.
   const chatName = who.replace(/[*_`~]/g," ").replace(/\s+/g," ").trim() || "Your contact";
   const whatsapp = [
-    (journey ? "⏱️" : "🚨") + " *SafeHer • " + label + "*",
-    journey ? "*" + chatName + "* didn’t check in before their journey timer ended."
-            : "*" + chatName + "* sent an SOS.",
-    "*Please call them now.*\nReplies here won’t reach them.",
-    "Alert created " + when,
-    url ? "📍 *" + where + "*\n" + url : unavailable
-  ].join("\n\n");
+    (start ? "📍" : journey ? "⏱️" : "🚨") + " *SafeHer • " + label + "*",
+    start ? "*" + chatName + "* shared a journey. " + action
+      : journey ? "*" + chatName + "* didn’t check in before their journey timer ended."
+      : "*" + chatName + "* sent an SOS.",
+    start ? tip : "*Please call them now.*\nReplies here won’t reach them.",
+    timing, follow, url ? "📍 *" + where + "*\n" + url : unavailable
+  ].filter(Boolean).join("\n\n");
 
-  const accent = journey ? "#f4ad45" : "#ff6570";
-  const tagBg = journey ? "#fff1d6" : "#ffe7e9";
-  const tagInk = journey ? "#874206" : "#aa2036";
+  const liveCard = live ? `
+    <a href="${escapeHtml(live.url)}" style="display:block;background:#14213d;border-radius:9px;padding:15px 8px;color:#fff;text-align:center;text-decoration:none;font:bold 16px Arial,sans-serif">View live location</a>
+    <p style="margin:10px 0 20px;color:#385661;font:14px/20px Arial,sans-serif">${note}</p>` : "";
+  const accent = start ? "#47d4bb" : journey ? "#f4ad45" : "#ff6570";
+  const tagBg = start ? "#d7faf2" : journey ? "#fff1d6" : "#ffe7e9";
+  const tagInk = start ? "#075e58" : journey ? "#874206" : "#aa2036";
   const map = url ? `
     <p style="margin:0 0 6px;color:#285861;font:bold 15px/21px Arial,sans-serif">${where}</p>
     <p style="margin:0 0 16px;font:15px/21px 'Courier New',monospace;color:#385661">${lat.toFixed(6)}, ${lng.toFixed(6)}</p>
@@ -61,9 +72,9 @@ function alertTemplate(name,type,lat,lng,now=new Date()) {
     <p style="margin:0;color:#385661;font:15px/22px Arial,sans-serif">${unavailable}</p>`;
 
   const html = emailCard({
-    subject, preview:headline + ". Please call them now.", accent, tagBg, tagInk,
-    label, headline, action, panel:map, tip,
-    details:`  <p style="margin:0 0 22px;font:13px/20px Arial,sans-serif;color:#526779">Alert created &nbsp;·&nbsp; ${when}</p>`,
+    subject, preview:headline + ". " + action, accent, tagBg, tagInk,
+    label, headline, action, panel:liveCard+map, tip,
+    details:`  <p style="margin:0 0 22px;font:13px/20px Arial,sans-serif;color:#526779">${timing}</p>`,
     footer:"You received this alert as a trusted contact in SafeHer."
   });
   return {subject,text,html,whatsapp};
