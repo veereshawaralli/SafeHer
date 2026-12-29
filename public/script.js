@@ -41,8 +41,6 @@ async function api(path, options = {}) {
 
 const autoCheck = document.getElementById("c-auto");
 const optRow = document.getElementById("opt-row");
-const channelStatus = document.getElementById("channel-status");
-const channelHint = document.getElementById("channel-hint");
 async function channelSettings() {
   const session = token;
   try {
@@ -50,15 +48,9 @@ async function channelSettings() {
     if (!res.ok) throw new Error();
     const data = await res.json();
     if (session !== token) return;
-    const labels = {live:"Cloud API enabled",demo:"simulation only",off:"off",incomplete:"setup incomplete"};
-    channelStatus.textContent = "Auto WhatsApp: " + labels[data.whatsapp] +
-      " · Email: " + (data.emailEnabled ? data.emailProvider + " configured" : "off");
-    channelHint.textContent = data.whatsapp === "live"
-      ? "Only approved, opted-in numbers qualify. The 24-hour window applies. Delivery is unconfirmed."
-      : (data.emailEnabled ? "Only email can send automatically." : "No automatic messages will leave this server.");
     optRow.hidden = !["demo","live"].includes(data.whatsapp);
   } catch {
-    if (session === token) channelStatus.textContent = "Unable to check alert settings.";
+    if (session === token) optRow.hidden = true;
   }
 }
 
@@ -513,8 +505,6 @@ function logout() {
   lastLocation = null;
   optRow.hidden = true;
   autoCheck.checked = false;
-  channelStatus.textContent = "Checking alert settings…";
-  channelHint.textContent = "";
   contactList.replaceChildren();
   contactMsg.textContent = "";
   for (const key of ["c-name","c-email","c-phone"]) document.getElementById(key).value = "";

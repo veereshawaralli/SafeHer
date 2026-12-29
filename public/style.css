@@ -264,10 +264,7 @@ footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
 }
 .userbar span { font-weight: 600; color: var(--ink); }
 
-.channels { margin-top: 16px; padding: 14px; background: #e4eef6; border-radius: 8px; font-size: .9rem; }
-.channels strong { display: block; margin-bottom: 4px; }
-.channels summary { color: #164991; cursor: pointer; margin-top: 8px; font-weight: 600; }
-.channels code, #contact-list small { overflow-wrap: anywhere; }
+#contact-list small { overflow-wrap: anywhere; }
 .opt { grid-column: 1 / -1; display: flex; gap: 10px; align-items: flex-start; margin: 7px 0; color: var(--ink); cursor: pointer; }
 .opt[hidden] { display: none; }
 .opt input { flex: none; width: 18px; height: 18px; margin: 2px 0; accent-color: #096454; }
