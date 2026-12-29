@@ -11,11 +11,11 @@ let lastLocation = null;
 // ---------- WhatsApp alert ----------
 // Opens WhatsApp with the alert already typed. The user taps Send.
 function openWhatsApp(contact) {
-  const who = currentUser ? currentUser.name : "Your contact";
+  const who = currentUser?.name.replace(/[*_`~]/g," ").replace(/\s+/g," ").trim() || "Your contact";
   const where = lastLocation && Date.now() - lastLocation.at < 60000
-    ? `Last recorded position: https://maps.google.com/?q=${lastLocation.lat},${lastLocation.lng}`
-    : "I could not get my location.";
-  const text = `${who} here. I need help. ${where} Please call me now.`;
+    ? `📍 *Last recorded location*\nhttps://maps.google.com/?q=${lastLocation.lat},${lastLocation.lng}`
+    : "I couldn’t share my location.";
+  const text = `🚨 *SafeHer • SOS alert*\n\nThis is *${who}*. I need help.\n*Please call me now.*\n\n${where}`;
 
   let number = contact.phone.replace(/\D/g, "");
   if (!contact.phone.trim().startsWith("+") && number.length === 10) number = "91" + number;

@@ -37,7 +37,8 @@ test("deduplicate, allowlist, and mark the journey starting position",async()=>{
   const payload=JSON.parse(calls[0].body);
   assert.equal(payload.to,phone);
   assert.equal(payload.type,"text");
-  assert.match(payload.text.body,/At journey start: .*q=17,76/);
+  assert.match(payload.text.body,/Journey starting point\*\nhttps:\/\/maps\.google\.com\/\?q=17,76/);
+  assert.equal(payload.text.preview_url,false);
 });
 for(const [code,key] of [[131047,"windowClosed"],[190,"authError"],[400,"failed"],[0,"unknown"]]){
   test(key+" does not retry or prevent email",async()=>{
@@ -90,7 +91,9 @@ for (const type of ["sos","journey"]) test("Brevo private delivery for "+type, a
     assert.deepEqual(payload.to,[{email:targets[i*2].email}]);
     assert.equal(payload.sender.email,brevo.BREVO_SENDER_EMAIL);
     assert.match(payload.textContent,/q=17,76/);
-    assert.match(payload.subject,type==="journey"?/missed check-in/:/SOS/);
+    assert.match(payload.htmlContent,/href="https:\/\/maps\.google\.com\/\?q=17,76"/);
+    assert.match(payload.htmlContent,type==="journey"?/Journey starting point/:/Location at SOS/);
+    assert.match(payload.subject,type==="journey"?/missed check-in/i:/SOS/);
   }
   assert(!JSON.stringify([r,api.settings(id)]).includes(brevo.BREVO_API_KEY));
 });
@@ -139,4 +142,22 @@ for (const type of ["sos","journey"]) test(type+" routes both channels independe
   for (const [c,location] of [[contact,"q=10,20"],[second,"q=30,40"]]) {
     for(const target of [c.phone,c.email]) assert.ok(sent.some(([to,text])=>to===target && text.endsWith(location)));
   }
+});
+test("Brevo OTP emails remain plain text and contain no alert content", async()=>{
+  const api=createAlerts(brevo,async(url,opts)=>{
+    const body=JSON.parse(opts.body);
+    assert.equal(body.htmlContent,undefined);
+    assert.equal(body.textContent,"Test verification code");
+    return {ok:true,json:async()=>({messageId:"mock"})};
+  });
+  assert.equal(await api.sendBrevo(user.contacts[0].email,"Verify","Test verification code"),"accepted");
+});
+test("SMTP sends the same HTML and text alternatives",async()=>{
+  const sent=[];
+  const api=createAlerts({EMAIL_USER:"fake",EMAIL_PASS:"fake"},async()=>ok,
+    {createTransport:()=>({sendMail:async data=>{sent.push(data);return {accepted:[contact.email]};}})});
+  await api.notify(user,"sos",0,0);
+  assert.equal(sent.length,1);
+  assert.match(sent[0].html,/Open in Google Maps/);
+  assert.match(sent[0].text,/q=0,0/);
 });

@@ -1,3 +1,4 @@
+const {alertTemplate,locationText} = require("./alert-templates");
 // Server only. Text messages require an open Meta customer service window.
 // Never retry an ambiguous result or switch to a billable template.
 function phoneNumber(raw) {
@@ -8,18 +9,8 @@ function phoneNumber(raw) {
   return null;
 }
 
-function locationText(lat, lng) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180)
-    return "Location unavailable.";
-  return "Location: https://maps.google.com/?q=" + lat + "," + lng;
-}
-
-function message(name, type, lat, lng) {
-  const who = String(name).replace(/\s+/g, " ").trim().slice(0, 80);
-  const where = locationText(lat, lng);
-  return type === "journey"
-    ? "SafeHer | Missed check-in\n" + who + " did not check in on time. Please call them now.\nAt journey start: " + where
-    : "SafeHer | SOS\n" + who + " needs help. Please call them now.\n" + where;
+function message(name,type,lat,lng) {
+  return alertTemplate(name,type,lat,lng).whatsapp;
 }
 
 function createAlerts(env = process.env, request = global.fetch, mail = require("nodemailer")) {
@@ -83,14 +74,14 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
     }
     return result;
   }
-  async function sendBrevo(to, subject, text) {
+  async function sendBrevo(to, subject, text, html) {
     if (!otpEnabled) return "failed";
     try {
       const response = await request("https://api.brevo.com/v3/smtp/email", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
         headers: { "api-key": key, "content-type":"application/json", accept:"application/json" },
         body: JSON.stringify({ sender:{ name:"SafeHer", email:from },
-          to:[{email:to}], subject, textContent:text })
+          to:[{email:to}], subject, textContent:text, htmlContent:html })
       });
       if (!response.ok) return "failed";
       return (await response.json())?.messageId ? "accepted" : "unknown";
@@ -99,14 +90,14 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
       return "unknown";
     }
   }
-  async function email(id, contacts, subject, text) {
+  async function email(contacts, {subject,text,html}) {
     const result = { enabled: emailEnabled, accepted: 0, failed: 0 };
     if (!result.enabled) return result;
     const targets = [...new Set(contacts.map(c => c.email?.trim()).filter(Boolean))];
     if (brevo) {
       result.unknown = 0;
       // Separate requests keep contacts private from one another.
-      const responses = await Promise.all(targets.map(to => sendBrevo(to,subject,text)));
+      const responses = await Promise.all(targets.map(to => sendBrevo(to,subject,text,html)));
       for (const outcome of responses) result[outcome]++;
       return result;
     }
@@ -118,7 +109,7 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
         auth, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000
       });
       const results = await Promise.allSettled(targets.map(to => transport.sendMail({
-        from: env.EMAIL_FROM || env.EMAIL_USER, to: {address:to}, subject, text
+        from: env.EMAIL_FROM || env.EMAIL_USER, to: {address:to}, subject, text, html
       })));
       result.accepted = results.filter(r => r.status==="fulfilled" && r.value?.accepted?.length).length;
     } catch { /* Return counts only. Provider errors may contain personal information. */ }
@@ -126,9 +117,10 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
     return result;
   }
   async function notify(user, type, lat, lng) {
-    const body = message(user.name, type, lat, lng);
-    const subject = type === "journey" ? "SafeHer: missed check-in" : "SafeHer: SOS";
-    const [wa, em] = await Promise.all([whatsapp(user.id,user.contacts,body), email(user.id,user.contacts,subject,body)]);
+    const alert = alertTemplate(user.name,type,lat,lng);
+    const [wa, em] = await Promise.all([
+      whatsapp(user.id,user.contacts,alert.whatsapp), email(user.contacts,alert)
+    ]);
     const status = wa.accepted + em.accepted ? "submitted" :
       (em.unknown || wa.unknown ? "unknown" : wa.simulated && !em.enabled ? "simulated" : "failed");
     return { status, whatsapp: wa, email: em };
