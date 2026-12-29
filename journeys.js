@@ -34,9 +34,11 @@ function scheduler(db, lookup, alerts) {
       return row ? {...row,result:JSON.parse(row.result)} : {status:"none"};
     },
     start(id,end,lat,lng) {
+      if (get.get(id)?.status === "submitting") return false;
       start.run(id,end,Number.isFinite(lat)?lat:null,Number.isFinite(lng)?lng:null);
+      return true;
     },
-    cancel(id) { cancel.run(id); },
+    cancel(id) { return cancel.run(id).changes > 0; },
     stop() { clearInterval(timer); }
   };
 }

@@ -1,34 +1,40 @@
-# Host SafeHer on Render
+# Deploy SafeHer on Render Free with Supabase
 
-This private demo uses one always-on Node.js server and one SQLite disk. The included Blueprint creates a **paid Starter web service and 1 GB persistent disk**. Check the total before applying it. Local use remains free. No separate database account is required.
+This setup is for a college demo. Render Free sleeps after 15 minutes without inbound requests. An overdue check-in can trigger an alert when the service wakes up, possibly much later. Do not rely on it for emergencies. Free-tier limits and account verification still apply.
 
-## Deploy in simulation mode
+## 1. Set up an isolated database
 
-1. Extract this archive into a clean directory. Push the source files to a private GitHub repository you control, with render.yaml, package.json, public/ and server.js at the root. Include the .gitignore. Never upload .env, private keys, safeher.db, database side files or node_modules.
-2. In [Render](https://dashboard.render.com/) choose New → Blueprint. Connect that repository. Review the plan, disk and cost before confirming. Leave the service at one instance. The Blueprint installs production dependencies and runs node server.js with the host's PORT. SQLite writes to /var/data/safeher.db.
-3. Visit the service's HTTPS URL. Check /healthz for OK. Under the web service's Environment settings, reveal the generated REGISTRATION_CODE. Use this private code when creating your hosted account. Keep JWT_SECRET private and stable. Only share the registration code with invited testers.
-4. Create a new account. Your laptop's accounts and contacts stay on your laptop. Open WhatsApp setup in the hosted app and copy the hosted account ID. Test a one-minute journey in simulation mode. Cancel any remaining journeys before changing channels.
-5. After a restart, confirm your account and contacts remain. Back up your disk privately. Deleting the disk or changing the database path can remove access to your data.
+1. Open the [Supabase dashboard](https://supabase.com/dashboard) and create a **new Free project** called SafeHer. Leave EventHub untouched. Check that your account has a free project slot available.
+2. Choose a region near your web service. Generate and store a strong database password privately. A long random alphanumeric password avoids URI escaping problems.
+3. Once the project is ready, click **Connect**, choose **Session pooler** and copy the PostgreSQL URI on port 5432. Replace the entire password placeholder including brackets with your database password. Percent-encode special characters in the password only. Do not use the project API URL, an anon key or your Supabase login password.
+4. Keep this URI in your password manager until you enter it into Render. Never post it in chat or commit it to GitHub. The server checks TLS certificates and creates the safeher schema and its users, contacts and journeys tables. No manual SQL is needed. Keep this schema outside the Supabase Data API's exposed schemas.
 
-## Enable notifications
+## 2. Create the web service
 
-Add variables to the Render service's **Environment** settings. Do not put credentials into render.yaml. Save and redeploy after editing. Start with your own test contact. Both hosted channels are restricted to the account identified by WHATSAPP_OWNER_ID, even if you only use email.
+1. In [Render](https://dashboard.render.com/) select **New → Blueprint**. Connect the private SafeHer repository on branch main. Use the root render.yaml and give the Blueprint a name.
+2. Confirm the preview shows **one Free web service and no disk**. If you see Starter, a paid disk or a card prompt, stop and check that you selected the latest commit. Do not approve charges. Render might independently request account verification.
+3. Enter the complete Session pooler URI in DATABASE_URL and select **Deploy Blueprint**. The Blueprint generates JWT_SECRET and REGISTRATION_CODE. For an existing Blueprint, add DATABASE_URL manually under Environment before syncing. Back up any existing data first. This release does not migrate previous SQLite records.
+4. For manual setup instead of a Blueprint, select **New → Web Service**, Node, main, Free, blank root directory, build command `npm ci --omit=dev`, start command `node server.js` and health check `/healthz`. Set NODE_VERSION to 24, NODE_ENV to production, HOST to 0.0.0.0 and DATABASE_URL as above. Generate independent random values of at least 32 characters each for JWT_SECRET and REGISTRATION_CODE. Leave PORT to Render. Never add a disk for this configuration.
+5. Open the assigned HTTPS URL. Append /healthz to check for OK. In the web service's **Environment** panel reveal REGISTRATION_CODE and use it to register a new hosted account. Keep that code private. Local accounts remain on your laptop.
+6. Add your own contact details and opt into the simulation. Test SOS and a one-minute journey. Refresh the page and verify your saved contact. If startup fails, check Logs and the project status, host, port and password. Avoid sharing logs or screenshots with secrets.
+
+## 3. Enable notifications only after simulation
+
+Cancel all active test journeys before enabling real alerts. In SafeHer open **WhatsApp setup** and copy the hosted SafeHer account ID. The hosted app restricts both channels to this owner. In Render open **Environment → Edit**, add the desired settings, then **Save and deploy**.
 
 | Key | Value |
 |---|---|
-| WHATSAPP_OWNER_ID | Account ID from WhatsApp setup on your hosted site |
-| WHATSAPP_MODE | live for real WhatsApp attempts, demo for simulation or off |
-| WHATSAPP_VERSION | Graph API version shown in Meta's test request, including the v |
-| WHATSAPP_PHONE_NUMBER_ID | Sender Phone Number ID from Meta |
-| WHATSAPP_TOKEN | Private Meta token. Replace it when it expires |
-| WHATSAPP_ALLOWED | Comma-separated verified international recipient numbers including + and country code |
-| EMAIL_USER | Dedicated Gmail sender address |
-| EMAIL_PASS | Google app password without spaces. Leave SMTP_HOST unset for Gmail |
+| WHATSAPP_OWNER_ID | Hosted SafeHer account ID, required for Brevo too |
+| BREVO_API_KEY | Dedicated private Brevo API key for HTTPS |
+| BREVO_SENDER_EMAIL | Verified Brevo sender address without a display name |
+| WHATSAPP_MODE | Leave unset for simulation or set to live |
+| WHATSAPP_VERSION | Graph API version from the Meta dashboard including v |
+| WHATSAPP_PHONE_NUMBER_ID | Meta sender Phone Number ID |
+| WHATSAPP_TOKEN | Private access token, renewed when it expires |
+| WHATSAPP_ALLOWED | Verified recipients with country codes, separated by commas |
 
-See [Meta setup](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started) and [Google app passwords](https://myaccount.google.com/apppasswords). Use only consenting recipients. Have each verified WhatsApp tester reply to the test sender within 24 hours and select Enable auto for that contact. Email sends to every saved email for the owner, independently of WhatsApp consent or mode. Leave both email variables unset until ready. Confirm receipt on the actual devices.
+Leave SMTP and Gmail credentials blank. Email sends to all saved contact emails on the owner's account even during WhatsApp simulation. For a completely simulated run leave Brevo credentials blank too. Use only consenting recipients. Ask each WhatsApp tester to reply to the Meta test number within 24 hours and enable automatic WhatsApp for that contact. Confirm delivery on the receiving devices. Provider acceptance does not prove delivery.
 
-## Operational limits
+The database stores the journey's initial coordinates until the timer is cancelled or claimed. A submission interrupted after claiming is marked unknown after two minutes of scheduler availability. It is not automatically retried. Check recipients manually before repeating a test.
 
-Keep the server running. Active timers store the starting location on disk until cancellation or processing. Alerts missed while offline run late after recovery. If interrupted mid-send the result becomes unknown and no automatic retry is made to avoid duplicates. This demo has no delivery webhook. Do not rely on it for emergencies.
-
-Use the HTTPS address for location permission. Keep one instance attached to the disk. Render Free lacks persistent disks and restricts SMTP. Vercel Functions cannot persist this SQLite file. See [Render disks](https://render.com/docs/disks) and [Render Free limits](https://render.com/docs/free).
+[Supabase connections](https://supabase.com/docs/guides/database/connecting-to-postgres) · [Render Free limits](https://render.com/docs/free) · [Brevo](https://developers.brevo.com/docs/send-a-transactional-email) · [Meta](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started)

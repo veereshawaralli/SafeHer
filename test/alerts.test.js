@@ -71,3 +71,48 @@ test("hosted email is limited to the designated owner",async()=>{
   await api.notify(user,"sos");
   assert.equal(calls,1);
 });
+const brevo = {NODE_ENV:"production",WHATSAPP_OWNER_ID:id,BREVO_API_KEY:"mock-brevo-key",BREVO_SENDER_EMAIL:"demo@example.invalid"};
+for (const type of ["sos","journey"]) test("Brevo private delivery for "+type, async()=>{
+  const sent=[];
+  const api=createAlerts(brevo,async(url,opts)=>{
+    sent.push({url,opts});
+    return {ok:true,json:async()=>({messageId:"mock"})};
+  });
+  const targets=[contact,contact,{email:"second@example.invalid"}];
+  const r=await api.notify({...user,contacts:targets},type,17,76);
+  assert.equal(r.email.accepted,2);
+  assert.equal(sent.length,2);
+  assert.equal(api.settings(id).emailProvider,"Brevo");
+  for (const [i,{url,opts}] of sent.entries()){
+    assert.equal(url,"https://api.brevo.com/v3/smtp/email");
+    assert.equal(opts.headers["api-key"],brevo.BREVO_API_KEY);
+    assert.equal(opts.redirect,"error");
+    const payload=JSON.parse(opts.body);
+    assert.deepEqual(payload.to,[{email:targets[i*2].email}]);
+    assert.equal(payload.sender.email,brevo.BREVO_SENDER_EMAIL);
+    assert.match(payload.textContent,/q=17,76/);
+    assert.match(payload.subject,type==="journey"?/missed check-in/:/SOS/);
+  }
+  assert(!JSON.stringify([r,api.settings(id)]).includes(brevo.BREVO_API_KEY));
+});
+test("Brevo enforces hosted ownership and disables partial configuration",async()=>{
+  let calls=0;
+  const stub=async()=>{calls++;throw Error("unexpected")};
+  await createAlerts(brevo,stub).notify({...user,id:"other"},"sos");
+  const partial=createAlerts({...brevo,BREVO_API_KEY:"",EMAIL_USER:"mock",EMAIL_PASS:"mock"},stub);
+  assert.equal(partial.settings(id).emailEnabled,false);
+  assert.equal(calls,0);
+});
+test("Brevo timeout and rejection do not cause retries or block WhatsApp",async()=>{
+  let calls=0;
+  const api=createAlerts({...live,...brevo},async url=>{
+    if(!url.includes("brevo.com")) return ok;
+    if(++calls===1) throw Error("timeout");
+    return {ok:false,status:401};
+  });
+  const r=await api.notify({...user,contacts:[contact,{email:"b@example.invalid"}]},"sos");
+  assert.equal(calls,2);
+  assert.equal(r.email.failed,1);
+  assert.equal(r.email.unknown,1);
+  assert.equal(r.whatsapp.accepted,1);
+});

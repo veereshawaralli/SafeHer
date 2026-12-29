@@ -12,3 +12,8 @@ Thumbs.db
 
 *.db
 *.db-*
+
+.env.*
+!.env.example
+*.pem
+*.key

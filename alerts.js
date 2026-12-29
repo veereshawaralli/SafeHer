@@ -32,13 +32,18 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
   const ready = /^v\d+\.\d+$/.test(version) && /^\d+$/.test(sender || "") && token &&
     /^[0-9a-f]{24}$/.test(owner || "") && allowed.size && env.JWT_SECRET?.length >= 32 &&
     env.JWT_SECRET !== "change-this-to-a-long-random-text";
-  const emailEnabled = Boolean(env.EMAIL_USER && env.EMAIL_PASS);
+  const key = env.BREVO_API_KEY?.trim();
+  const from = env.BREVO_SENDER_EMAIL?.trim();
+  const brevo = Boolean(key || from);
+  const emailEnabled = brevo ? Boolean(key && from && /^[^@\s]+@[^@\s]+$/.test(from))
+                             : Boolean(env.EMAIL_USER && env.EMAIL_PASS);
   const emailAllowed = id => emailEnabled && (!(env.NODE_ENV === "production" || env.RENDER) || (owner && id === owner)) === true;
   function settings(id) {
     let whatsapp = mode;
     if (!["demo","off","live"].includes(mode) || (mode === "live" && !ready)) whatsapp = "incomplete";
     else if (mode === "live" && id !== owner) whatsapp = "off";
-    return { accountId: id, whatsapp, emailEnabled:emailAllowed(id) };
+    return { accountId: id, whatsapp, emailEnabled:emailAllowed(id),
+      emailProvider: emailAllowed(id) ? (brevo ? "Brevo" : "SMTP") : null };
   }
   function eligible(id, phone) {
     const n = phoneNumber(phone);
@@ -79,10 +84,32 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
     }
     return result;
   }
+  async function sendBrevo(to, subject, text) {
+    try {
+      const response = await request("https://api.brevo.com/v3/smtp/email", {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(10000),
+        headers: { "api-key": key, "content-type":"application/json", accept:"application/json" },
+        body: JSON.stringify({ sender:{ name:"SafeHer", email:from },
+          to:[{email:to}], subject, textContent:text })
+      });
+      if (!response.ok) return "failed";
+      return (await response.json())?.messageId ? "accepted" : "unknown";
+    } catch {
+      // Provider may already have accepted the request. Never retry automatically.
+      return "unknown";
+    }
+  }
   async function email(id, contacts, subject, text) {
     const result = { enabled: emailAllowed(id), accepted: 0, failed: 0 };
     if (!result.enabled) return result;
-    const targets = [...new Set(contacts.map(c => c.email).filter(Boolean))];
+    const targets = [...new Set(contacts.map(c => c.email?.trim()).filter(Boolean))];
+    if (brevo) {
+      result.unknown = 0;
+      // Separate requests keep contacts private from one another.
+      const responses = await Promise.all(targets.map(to => sendBrevo(to,subject,text)));
+      for (const outcome of responses) result[outcome]++;
+      return result;
+    }
     try {
       const auth = { user: env.EMAIL_USER, pass: env.EMAIL_PASS };
       const port = Number(env.SMTP_PORT) || 587;
@@ -103,7 +130,7 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
     const subject = type === "journey" ? "SafeHer: missed check-in" : "SafeHer: SOS";
     const [wa, em] = await Promise.all([whatsapp(user.id,user.contacts,body), email(user.id,user.contacts,subject,body)]);
     const status = wa.accepted + em.accepted ? "submitted" :
-      (wa.simulated && !em.enabled ? "simulated" : "failed");
+      (em.unknown || wa.unknown ? "unknown" : wa.simulated && !em.enabled ? "simulated" : "failed");
     return { status, whatsapp: wa, email: em };
   }
   return { settings, eligible, notify };

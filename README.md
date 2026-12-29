@@ -1,4 +1,6 @@
-# SafeHer with SQLite
+# SafeHer
+
+SafeHer supports SOS alerts, trusted contacts and missed check-ins. It uses SQLite locally and PostgreSQL on Render Free. A sleeping server can delay notifications. This demo is for testing only.
 
 For cloud deployment see [HOSTING.md](HOSTING.md). The steps below describe local setup.
 
@@ -23,7 +25,13 @@ Add a test contact with name, email and phone. Use a consenting tester and selec
 
 Try SOS. Then start a one-minute journey and allow it to expire. Check the simulation count. Repeat and cancel before expiry to test a safe check-in.
 
-The default configuration sends no automatic messages. Email runs independently in every mode. Leave EMAIL_USER and EMAIL_PASS empty for a simulation. The draft button opens an external service and may share the message text and location with it.
+The default configuration sends no automatic messages. Email runs independently in every mode. Leave BREVO_API_KEY, BREVO_SENDER_EMAIL, EMAIL_USER and EMAIL_PASS empty for a simulation. The draft button opens an external service and may share the message text and location with it.
+
+## Use Brevo for SOS and missed check-ins
+
+In your local .env set BREVO_API_KEY to a dedicated Brevo API key and BREVO_SENDER_EMAIL to your verified sender address. Use a plain email address without a display name. Leave EMAIL_USER and EMAIL_PASS blank and restart with npm start. For hosted use also set WHATSAPP_OWNER_ID to the hosted account ID shown in WhatsApp setup. Keep the API key private. Use a Brevo API key, not an SMTP key.
+
+Cancel active journeys and test with only your own email saved. Email goes to all saved addresses even when WhatsApp is in demo mode. Brevo receives each recipient address and the alert text, including location if available. Any Brevo setting disables SMTP fallback. Verify receipt in your inbox. The Render Free configuration uses Supabase and Brevo over HTTPS.
 
 ## Enable real WhatsApp messages for one SafeHer account
 

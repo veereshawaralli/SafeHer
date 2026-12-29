@@ -53,7 +53,7 @@ async function channelSettings() {
     document.getElementById("account-id").textContent = data.accountId;
     const labels = {live:"Cloud API enabled",demo:"simulation only",off:"off",incomplete:"setup incomplete"};
     channelStatus.textContent = "Auto WhatsApp: " + labels[data.whatsapp] +
-      " · Email: " + (data.emailEnabled ? "configured" : "off");
+      " · Email: " + (data.emailEnabled ? data.emailProvider + " configured" : "off");
     channelHint.textContent = data.whatsapp === "live"
       ? "Only approved, opted-in numbers qualify. The 24-hour window applies. Delivery is unconfirmed."
       : (data.emailEnabled ? "Only email can send automatically." : "No automatic messages will leave this server.");
@@ -74,6 +74,7 @@ function resultText(result) {
   if (w.unknown) parts.push("WhatsApp status unknown for " + w.unknown + ".");
   if (w.failed) parts.push("WhatsApp rejected " + w.failed + " request(s).");
   if (w.skipped) parts.push("Skipped " + w.skipped + " ineligible WhatsApp contact(s).");
+  if (e.unknown) parts.push("Email status unknown for " + e.unknown + " contact(s).");
   if (e.failed) parts.push("Email failed for " + e.failed + " contact(s).");
   if (w.accepted || e.accepted) parts.push("Delivery unconfirmed.");
   else if (!w.unknown) parts.push("No live alert confirmed. Contact someone directly.");
@@ -213,7 +214,7 @@ async function sendSOS() {
     if (token !== session) return;
     if (!res.ok) return setStatus(data.error || "Alert failed.", "error");
     const w = data.whatsapp;
-    const partial = w.skipped || w.failed || w.unknown || w.windowClosed || w.authError || data.email.failed;
+    const partial = w.skipped || w.failed || w.unknown || w.windowClosed || w.authError || data.email.failed || data.email.unknown;
     setStatus((point ? "" : "Location unavailable. ") + resultText(data),
       data.status === "submitted" && !partial ? "ok" : "error");
   } catch {
@@ -250,7 +251,10 @@ function setJourneyMsg(text, type) {
   journeyMsg.className = type || "";
 }
 
+let journeyState = "none", journeyEnd = 0, refreshPending = false;
 function showJourney(state, endsAt, result) {
+  journeyState = state;
+  journeyEnd = endsAt || 0;
   const running = state === "active";
   journeySetup.hidden = running;
   journeyActive.hidden = !running;
@@ -261,7 +265,7 @@ function showJourney(state, endsAt, result) {
     const ss = String(secs % 60).padStart(2, "0");
     journeyTime.textContent = `${mm}:${ss}`;
   }
-  if (state === "unknown") setJourneyMsg("Alert delivery unknown after interruption. Contact someone directly.", "error");
+  if (state === "unknown") setJourneyMsg("Alert delivery unknown. Contact someone directly.", "error");
   if (state === "submitting") setJourneyMsg("Check-in missed. Submitting alerts…");
   if (result) setJourneyMsg("Check-in missed. " + resultText(result), "error");
   else if (state === "failed") setJourneyMsg("Journey alert failed. Contact someone directly.", "error");
@@ -269,9 +273,17 @@ function showJourney(state, endsAt, result) {
 
 // Ask the server for the timer state (works even after a page refresh).
 async function refreshJourney() {
-  const res = await api("/api/journey");
-  const data = await res.json();
-  showJourney(data.status, data.endsAt, data.result);
+  if (refreshPending) return;
+  refreshPending = true;
+  const session = token, previous = journeyEnd;
+  try {
+    const res = await api("/api/journey");
+    if (!res.ok) throw Error("Status unavailable");
+    const data = await res.json();
+    if (session === token && previous === journeyEnd) showJourney(data.status, data.endsAt, data.result);
+  } catch {
+    if (session === token) setJourneyMsg("Cannot confirm timer status. Contact help directly.", "error");
+  } finally { refreshPending = false; }
 }
 
 document.getElementById("journey-start").addEventListener("click", async () => {
@@ -304,7 +316,20 @@ document.getElementById("journey-cancel").addEventListener("click", async () => 
   showJourney("none");
 });
 
-setInterval(() => { if (currentUser) refreshJourney(); }, 1000);
+// Update the countdown locally. Poll only for active or pending journeys.
+let nextCheck = 0;
+setInterval(() => {
+  if (!currentUser || document.hidden) return;
+  if (journeyState === "active") showJourney("active",journeyEnd);
+  if (journeyState !== "active" && journeyState !== "submitting") return;
+  if (Date.now() >= nextCheck) {
+    nextCheck = Date.now() + (journeyEnd > Date.now() + 10000 ? 10000 : 2000);
+    refreshJourney();
+  }
+}, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (currentUser && !document.hidden) refreshJourney();
+});
 
 // ---------- quick tools: sound helpers ----------
 // Browsers only allow sound after a tap, so we create the audio inside button clicks.

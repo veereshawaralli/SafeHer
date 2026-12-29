@@ -6,12 +6,11 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const hosted = process.env.NODE_ENV === "production" || !!process.env.RENDER;
 const code = process.env.REGISTRATION_CODE;
-if (hosted && (!(process.env.JWT_SECRET?.length >= 32) || !(code?.length >= 16) ||
-    !path.isAbsolute(process.env.SQLITE_PATH || ""))) {
-  throw Error("Set JWT_SECRET, REGISTRATION_CODE and an absolute persistent SQLITE_PATH before hosting.");
+const uri = process.env.DATABASE_URL?.trim();
+if (hosted && (!(process.env.JWT_SECRET?.length >= 32) || !(code?.length >= 16) || !uri)) {
+  throw Error("Set JWT_SECRET, REGISTRATION_CODE and DATABASE_URL before hosting.");
 }
-const store = require("./database").openStore(process.env.SQLITE_PATH || undefined);
-
+let store, journeys;
 const app = express();
 const PORT = process.env.PORT || 3000;
 const JWT_SECRET = process.env.JWT_SECRET || require("node:crypto").randomBytes(32).toString("hex");
@@ -28,7 +27,10 @@ app.use((req,res,next) => {
   if (req.path.startsWith("/api/")) res.set("Cache-Control","no-store");
   next();
 });
-app.get("/healthz", (req,res) => res.sendStatus(store.healthy()?200:503));
+app.get("/healthz", async (req,res) => {
+  try { res.sendStatus(await store.healthy() ? 200 : 503); }
+  catch { res.sendStatus(503); }
+});
 app.get("/api/config",(req,res)=>res.json({inviteRequired:!!code}));
 app.use(express.json({limit:"16kb"}));
 app.use(express.static(path.join(__dirname, "public")));
@@ -47,14 +49,16 @@ async function auth(req, res, next) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
   if (!token) return res.status(401).json({ error: "Please log in." });
 
+  let id;
+  try { id = jwt.verify(token, JWT_SECRET).id; }
+  catch { return res.status(401).json({error:"Please log in again."}); }
   try {
-    const { id } = jwt.verify(token, JWT_SECRET);
-    const user = store.findById(id);
+    const user = await store.findById(id);
     if (!user) return res.status(401).json({ error: "Please log in again." });
     req.user = user;
     next();
   } catch (err) {
-    res.status(401).json({ error: "Please log in again." });
+    next(err);
   }
 }
 
@@ -71,13 +75,13 @@ app.post("/api/register", wrap(async (req, res) => {
   if (password.length < 6) {
     return res.status(400).json({ error: "Password must be at least 6 characters." });
   }
-  if (store.findByEmail(email)) {
+  if (await store.findByEmail(email)) {
     return res.status(409).json({ error: "An account with this email already exists." });
   }
 
   // Never store the real password, only a hash of it.
-  const passwordHash = bcrypt.hashSync(password, 10);
-  const user = store.create(name, email, passwordHash);
+  const passwordHash = await bcrypt.hash(password, 10);
+  const user = await store.create(name, email, passwordHash);
   if (!user) return res.status(409).json({ error: "An account with this email already exists." });
 
   res.status(201).json({ token: makeToken(user), user: { name: user.name, email: user.email } });
@@ -87,8 +91,8 @@ app.post("/api/login", wrap(async (req, res) => {
   const email = (req.body.email || "").trim().toLowerCase();
   const password = req.body.password || "";
 
-  const user = store.findByEmail(email);
-  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
+  const user = await store.findByEmail(email);
+  if (!user || !await bcrypt.compare(password, user.passwordHash)) {
     return res.status(401).json({ error: "Wrong email or password." });
   }
   res.json({ token: makeToken(user), user: { name: user.name, email: user.email } });
@@ -120,7 +124,7 @@ app.post("/api/contacts", auth, wrap(async (req, res) => {
     return res.status(400).json({ error: "Check the mobile number and the server’s approved recipient list, or uncheck automatic WhatsApp." });
   }
   const contact = { id: require("node:crypto").randomUUID(), name, phone: phone || "", email, whatsappOptIn };
-  store.addContact(req.user.id, contact);
+  await store.addContact(req.user.id, contact);
   res.status(201).json(contact);
 }));
 
@@ -132,12 +136,12 @@ app.patch("/api/contacts/:id/whatsapp", auth, wrap(async (req, res) => {
     return res.status(400).json({ error: "Check the phone number and approved recipient list." });
   }
   contact.whatsappOptIn = req.body.whatsappOptIn;
-  store.setOptIn(req.user.id, contact.id, contact.whatsappOptIn);
+  await store.setOptIn(req.user.id, contact.id, contact.whatsappOptIn);
   res.json({ whatsappOptIn: contact.whatsappOptIn });
 }));
 
 app.delete("/api/contacts/:id", auth, wrap(async (req, res) => {
-  store.removeContact(req.user.id, req.params.id);
+  await store.removeContact(req.user.id, req.params.id);
   res.json({ ok: true });
 }));
 
@@ -154,10 +158,10 @@ app.post("/api/sos", auth, wrap(async (req, res) => {
 }));
 
 // ---------- Safe-journey timer API ----------
-const journeys = store.journeys(alerts);
-app.get("/api/journey", auth, (req,res) => res.json(journeys.get(req.user.id)));
 
-app.post("/api/journey/start", auth, (req, res) => {
+app.get("/api/journey", auth, wrap(async (req,res) => res.json(await journeys.get(req.user.id))));
+
+app.post("/api/journey/start", auth, wrap(async (req, res) => {
   const { minutes, lat, lng } = req.body;
   const mins = Number(minutes);
   const id = req.user.id;
@@ -168,19 +172,18 @@ app.post("/api/journey/start", auth, (req, res) => {
   if (req.user.contacts.length === 0) {
     return res.status(400).json({ error: "Add at least one trusted contact first." });
   }
-  if (journeys.get(id).status === "submitting") return res.status(409).json({error:"Alert submission in progress."});
   const endsAt = Date.now() + Math.round(mins * 60000);
-  journeys.start(id, endsAt, lat, lng);
+  if (!await journeys.start(id,endsAt,lat,lng))
+    return res.status(409).json({error:"Alert submission in progress."});
   res.json({ status:"active", endsAt });
-});
+}));
 
-app.post("/api/journey/cancel", auth, (req,res) => {
+app.post("/api/journey/cancel", auth, wrap(async (req,res) => {
   const id = req.user.id;
-  if (!["active","none"].includes(journeys.get(id).status))
+  if (!await journeys.cancel(id) && (await journeys.get(id)).status !== "none")
     return res.status(409).json({error:"The timer has expired. Alerts may already have been submitted."});
-  journeys.cancel(id);
   res.json({status:"none"});
-});
+}));
 
 // ---------- last resort: any unexpected error ends up here ----------
 app.use((err, req, res, next) => {
@@ -188,6 +191,16 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Something went wrong on the server. Try again." });
 });
 
-const server = app.listen(PORT, process.env.HOST || (hosted ? "0.0.0.0" : "127.0.0.1"), () => {
-  console.log("SQLite ready. SafeHer running at http://localhost:" + server.address().port);
+async function start() {
+  store = uri ? await require("./postgres").openPostgres(uri)
+              : require("./database").openStore(process.env.SQLITE_PATH || undefined);
+  journeys = store.journeys(alerts);
+  const server = app.listen(PORT, process.env.HOST || (hosted ? "0.0.0.0" : "127.0.0.1"), () => {
+    console.log((uri ? "PostgreSQL" : "SQLite") + " ready. SafeHer listening on port " + server.address().port);
+  });
+}
+start().catch(err => {
+  // Connection strings may contain passwords.
+  console.error("Database startup failed. Check the connection and permissions.",err.code || err.name);
+  process.exitCode = 1;
 });
