@@ -1,0 +1,193 @@
+require("dotenv").config();
+const express = require("express");
+const path = require("path");
+const alerts = require("./alerts").createAlerts();
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const hosted = process.env.NODE_ENV === "production" || !!process.env.RENDER;
+const code = process.env.REGISTRATION_CODE;
+if (hosted && (!(process.env.JWT_SECRET?.length >= 32) || !(code?.length >= 16) ||
+    !path.isAbsolute(process.env.SQLITE_PATH || ""))) {
+  throw Error("Set JWT_SECRET, REGISTRATION_CODE and an absolute persistent SQLITE_PATH before hosting.");
+}
+const store = require("./database").openStore(process.env.SQLITE_PATH || undefined);
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const JWT_SECRET = process.env.JWT_SECRET || require("node:crypto").randomBytes(32).toString("hex");
+
+if (!process.env.JWT_SECRET) {
+  console.log("Note: set JWT_SECRET in .env before you share or deploy this app.");
+}
+
+app.disable("x-powered-by");
+app.use((req,res,next) => {
+  res.set("Content-Security-Policy", "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+  res.set("Referrer-Policy","no-referrer");
+  res.set("X-Content-Type-Options","nosniff");
+  if (req.path.startsWith("/api/")) res.set("Cache-Control","no-store");
+  next();
+});
+app.get("/healthz", (req,res) => res.sendStatus(store.healthy()?200:503));
+app.get("/api/config",(req,res)=>res.json({inviteRequired:!!code}));
+app.use(express.json({limit:"16kb"}));
+app.use(express.static(path.join(__dirname, "public")));
+
+function makeToken(user) {
+  return jwt.sign({ id: user.id }, JWT_SECRET, { expiresIn: "7d" });
+}
+
+// Express 4 does not catch errors inside async routes, so wrap them.
+// Any error is passed to the error handler at the bottom of this file.
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// ---------- login check: runs before every protected route ----------
+async function auth(req, res, next) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+  if (!token) return res.status(401).json({ error: "Please log in." });
+
+  try {
+    const { id } = jwt.verify(token, JWT_SECRET);
+    const user = store.findById(id);
+    if (!user) return res.status(401).json({ error: "Please log in again." });
+    req.user = user;
+    next();
+  } catch (err) {
+    res.status(401).json({ error: "Please log in again." });
+  }
+}
+
+// ---------- register and login ----------
+app.post("/api/register", wrap(async (req, res) => {
+  if (code && req.body.invite !== code) return res.status(403).json({error:"Enter the private registration code."});
+  const name = (req.body.name || "").trim();
+  const email = (req.body.email || "").trim().toLowerCase();
+  const password = req.body.password || "";
+
+  if (!name || !email.includes("@")) {
+    return res.status(400).json({ error: "Enter your name and a valid email." });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: "Password must be at least 6 characters." });
+  }
+  if (store.findByEmail(email)) {
+    return res.status(409).json({ error: "An account with this email already exists." });
+  }
+
+  // Never store the real password, only a hash of it.
+  const passwordHash = bcrypt.hashSync(password, 10);
+  const user = store.create(name, email, passwordHash);
+  if (!user) return res.status(409).json({ error: "An account with this email already exists." });
+
+  res.status(201).json({ token: makeToken(user), user: { name: user.name, email: user.email } });
+}));
+
+app.post("/api/login", wrap(async (req, res) => {
+  const email = (req.body.email || "").trim().toLowerCase();
+  const password = req.body.password || "";
+
+  const user = store.findByEmail(email);
+  if (!user || !bcrypt.compareSync(password, user.passwordHash)) {
+    return res.status(401).json({ error: "Wrong email or password." });
+  }
+  res.json({ token: makeToken(user), user: { name: user.name, email: user.email } });
+}));
+
+app.get("/api/me", auth, (req, res) => {
+  res.json({ name: req.user.name, email: req.user.email });
+});
+
+app.get("/api/channels", auth, (req, res) => {
+  res.set("Cache-Control","no-store").json(alerts.settings(req.user.id));
+});
+
+// ---------- contacts API (only this user's contacts) ----------
+app.get("/api/contacts", auth, (req, res) => {
+  res.json(req.user.contacts.map(c => ({
+    ...c, whatsappEligible: alerts.eligible(req.user.id,c.phone)
+  })));
+});
+
+app.post("/api/contacts", auth, wrap(async (req, res) => {
+  const { name, phone, email } = req.body;
+  if (typeof name !== "string" || !name.trim() || typeof email !== "string" || !email.trim() || (phone != null && typeof phone !== "string")) {
+    return res.status(400).json({ error: "Name and email are required." });
+  }
+  if (req.user.contacts.length >= 25 && hosted) return res.status(400).json({error:"Demo contact limit reached."});
+  const whatsappOptIn = req.body.whatsappOptIn === true;
+  if (whatsappOptIn && !alerts.eligible(req.user.id, phone)) {
+    return res.status(400).json({ error: "Check the mobile number and the server’s approved recipient list, or uncheck automatic WhatsApp." });
+  }
+  const contact = { id: require("node:crypto").randomUUID(), name, phone: phone || "", email, whatsappOptIn };
+  store.addContact(req.user.id, contact);
+  res.status(201).json(contact);
+}));
+
+app.patch("/api/contacts/:id/whatsapp", auth, wrap(async (req, res) => {
+  const contact = req.user.contacts.find(c => c.id === req.params.id);
+  if (!contact) return res.status(404).json({ error: "Contact not found." });
+  if (typeof req.body.whatsappOptIn !== "boolean" ||
+      (req.body.whatsappOptIn && !alerts.eligible(req.user.id, contact.phone))) {
+    return res.status(400).json({ error: "Check the phone number and approved recipient list." });
+  }
+  contact.whatsappOptIn = req.body.whatsappOptIn;
+  store.setOptIn(req.user.id, contact.id, contact.whatsappOptIn);
+  res.json({ whatsappOptIn: contact.whatsappOptIn });
+}));
+
+app.delete("/api/contacts/:id", auth, wrap(async (req, res) => {
+  store.removeContact(req.user.id, req.params.id);
+  res.json({ ok: true });
+}));
+
+// ---------- SOS API ----------
+app.post("/api/sos", auth, wrap(async (req, res) => {
+  const { lat, lng } = req.body;
+
+  if (req.user.contacts.length === 0) {
+    return res.status(400).json({ error: "Add at least one trusted contact first." });
+  }
+
+  const result = await alerts.notify(req.user, "sos", lat, lng);
+  res.json(result);
+}));
+
+// ---------- Safe-journey timer API ----------
+const journeys = store.journeys(alerts);
+app.get("/api/journey", auth, (req,res) => res.json(journeys.get(req.user.id)));
+
+app.post("/api/journey/start", auth, (req, res) => {
+  const { minutes, lat, lng } = req.body;
+  const mins = Number(minutes);
+  const id = req.user.id;
+
+  if (!mins || mins < 1 || mins > 720) {
+    return res.status(400).json({ error: "Enter minutes between 1 and 720." });
+  }
+  if (req.user.contacts.length === 0) {
+    return res.status(400).json({ error: "Add at least one trusted contact first." });
+  }
+  if (journeys.get(id).status === "submitting") return res.status(409).json({error:"Alert submission in progress."});
+  const endsAt = Date.now() + Math.round(mins * 60000);
+  journeys.start(id, endsAt, lat, lng);
+  res.json({ status:"active", endsAt });
+});
+
+app.post("/api/journey/cancel", auth, (req,res) => {
+  const id = req.user.id;
+  if (!["active","none"].includes(journeys.get(id).status))
+    return res.status(409).json({error:"The timer has expired. Alerts may already have been submitted."});
+  journeys.cancel(id);
+  res.json({status:"none"});
+});
+
+// ---------- last resort: any unexpected error ends up here ----------
+app.use((err, req, res, next) => {
+  console.error("Request failed:", err.name);
+  res.status(500).json({ error: "Something went wrong on the server. Try again." });
+});
+
+const server = app.listen(PORT, process.env.HOST || (hosted ? "0.0.0.0" : "127.0.0.1"), () => {
+  console.log("SQLite ready. SafeHer running at http://localhost:" + server.address().port);
+});

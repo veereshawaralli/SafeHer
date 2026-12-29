@@ -1,0 +1,46 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {openStore} = require("../database");
+const {mkdtempSync, rmSync} = require("node:fs");
+const {join} = require("node:path");
+const {tmpdir} = require("node:os");
+
+test("SQLite persists contacts and restricts changes to their owner", t => {
+  const dir = mkdtempSync(join(tmpdir(),"safeher-"));
+  const file = join(dir,"safeher.db");
+  let store = openStore(file);
+  t.after(() => { store.close(); rmSync(dir,{recursive:true,force:true}); });
+  const a = store.create("A","a@example.invalid","hash-a");
+  const b = store.create("B","b@example.invalid","hash-b");
+  assert.equal(store.create("Duplicate","A@example.invalid","hash"),null);
+  const c = {id:"contact",name:"O'Brien",phone:"+12025550101",email:"c@example.invalid",whatsappOptIn:false};
+  store.addContact(a.id,c);
+  assert.equal(store.setOptIn(a.id,c.id,true),1);
+  assert.equal(store.setOptIn(b.id,c.id,false),0);
+  assert.equal(store.removeContact(b.id,c.id),0);
+  store.close();
+  store = openStore(file);
+  assert.equal(store.findByEmail(a.email).passwordHash,"hash-a");
+  assert.deepEqual(store.findById(a.id).contacts,[{...c,whatsappOptIn:true}]);
+  assert.deepEqual(store.findById(b.id).contacts,[]);
+  assert.equal(store.removeContact(a.id,c.id),1);
+  assert.deepEqual(store.findById(a.id).contacts,[]);
+});
+test("overdue timers resume once with latest contacts", async t=>{
+  const db=openStore(":memory:");
+  const owner=db.create("Tester","tester@example.invalid","hash").id;
+  const calls=[];
+  const fake={notify:async(user,type,lat,lng)=>{calls.push([user.contacts.length,type,lat,lng]);return {status:"simulated"};}};
+  const first=db.journeys(fake);
+  first.start(owner,Date.now()-1000,0,77);
+  first.stop();
+  db.addContact(owner,{id:"new",name:"Test",phone:"",email:"contact@example.invalid",whatsappOptIn:false});
+  const second=db.journeys(fake);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(second.get(owner).status,"simulated");
+  second.stop();
+  const third=db.journeys(fake);
+  assert.deepEqual(calls,[[1,"journey",0,77]]);
+  third.stop();
+  db.close();
+});
