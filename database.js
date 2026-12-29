@@ -21,6 +21,7 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
       whatsappOptIn INTEGER NOT NULL DEFAULT 0 CHECK (whatsappOptIn IN (0,1))
     ) STRICT;
     ${require("./tracking").schema(false)}
+    ${require("./acknowledgements").schema(false)}
     CREATE INDEX IF NOT EXISTS contacts_owner ON contacts(owner);
   `);
   // Existing signed sessions start at version zero until the password changes.
@@ -37,6 +38,7 @@ function openStore(file = path.join(__dirname, "safeher.db")) {
   const consent = db.prepare("UPDATE contacts SET whatsappOptIn=? WHERE owner=? AND id=?");
   const remove = db.prepare("DELETE FROM contacts WHERE owner=? AND id=?");
   return {
+    receipts: require("./acknowledgements").acknowledgementStore(db),
     locations: require("./tracking").locationStore(db),
     verification: verification.verificationStore(db),
     create(name,email,hash) {

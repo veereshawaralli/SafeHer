@@ -70,6 +70,13 @@
       <p id="sos-status" role="status" aria-live="polite"></p>
     </section>
 
+    <section class="teal" id="responses" hidden>
+      <h2>Alert responses</h2>
+      <p class="hint">A reply means someone confirmed receipt using that contact’s link. It doesn’t mean help is on the way.</p>
+      <div id="response-note" role="status"></div>
+      <div id="response-list" aria-live="polite"></div>
+    </section>
+
     <section class="blue">
       <h2>Trusted contacts</h2>
       <p class="hint">Ask permission before adding someone. When email is configured, all saved contacts receive alerts with your location. Enable automatic WhatsApp alerts only with the contact’s consent. Outside India, include + and the country code.</p>
@@ -160,6 +167,7 @@
   </div>
 
   <script src="sharing.js"></script>
+  <script src="responses.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

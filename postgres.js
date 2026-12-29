@@ -23,13 +23,21 @@ async function openPostgres(uri) {
   const query = (sql,params) => pool.query(sql,params);
   // Keep contacts, location data and password hashes outside Supabase's public API schema.
   try {
+    // This single multi-statement query runs in one implicit transaction.
+    // Serialize overlapping startup migrations, including schema privilege updates.
     await query(`
+      SELECT pg_advisory_xact_lock(hashtext('safeher.schema'));
       CREATE SCHEMA IF NOT EXISTS safeher;
       REVOKE ALL ON SCHEMA safeher FROM PUBLIC;
       CREATE TABLE IF NOT EXISTS safeher.users (
         id text PRIMARY KEY, name text NOT NULL, email text NOT NULL UNIQUE, password_hash text NOT NULL
       );
-      ALTER TABLE safeher.users ADD COLUMN IF NOT EXISTS session_version integer NOT NULL DEFAULT 0;
+      DO $$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='safeher'
+            AND table_name='users' AND column_name='session_version') THEN
+          ALTER TABLE safeher.users ADD COLUMN IF NOT EXISTS session_version integer NOT NULL DEFAULT 0;
+        END IF;
+      END $$;
       CREATE TABLE IF NOT EXISTS safeher.contacts (
         id text PRIMARY KEY, owner text NOT NULL REFERENCES safeher.users ON DELETE CASCADE,
         name text NOT NULL, phone text NOT NULL, email text NOT NULL,
@@ -41,8 +49,14 @@ async function openPostgres(uri) {
         ends_at bigint NOT NULL, status text NOT NULL, lat double precision, lng double precision,
         claimed_at timestamptz, result jsonb
       );
-      ALTER TABLE safeher.journeys ADD COLUMN IF NOT EXISTS share_id text;
+      DO $$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='safeher'
+            AND table_name='journeys' AND column_name='share_id') THEN
+          ALTER TABLE safeher.journeys ADD COLUMN IF NOT EXISTS share_id text;
+        END IF;
+      END $$;
       ${require("./tracking").schema(true)}
+      ${require("./acknowledgements").schema(true)}
       CREATE INDEX IF NOT EXISTS journeys_due ON safeher.journeys(status,ends_at);
       ${verification.schema(true)}
       REVOKE ALL ON ALL TABLES IN SCHEMA safeher FROM PUBLIC;
@@ -57,6 +71,7 @@ async function openPostgres(uri) {
     return rows[0];
   }
   return {
+    receipts: require("./acknowledgements").acknowledgementStore(pool,true),
     locations: require("./tracking").locationStore(pool,true),
     verification: verification.verificationStore(pool,true),
     async create(name,email,hash) {

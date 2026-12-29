@@ -19,7 +19,7 @@ function escapeHtml(value) {
   return value.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
-function alertTemplate(name,type,lat,lng,now=new Date(),live=null) {
+function alertTemplate(name,type,lat,lng,now=new Date(),live=null,ackUrl=null) {
   const journey = type === "journey";
   const who = Array.from(String(name || "").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ")
     .replace(/\s+/g," ").trim()).slice(0,80).join("") || "Your contact";
@@ -42,7 +42,8 @@ function alertTemplate(name,type,lat,lng,now=new Date(),live=null) {
   const note = live ? "Anyone with this link can view updates until " + stamp(live.expires) +
     " or until sharing stops. Check the last update time." : "";
   const follow = live ? "View live location\n" + live.url + "\n" + note : "";
-  const text = [headline,action,tip,timing,follow,url ? where + "\n" + url : unavailable].filter(Boolean).join("\n\n");
+  const ack = !start && ackUrl ? "Confirm receipt within 1 hour. Keep this link private.\n"+ackUrl : "";
+  const text = [headline,action,tip,timing,ack,follow,url ? where + "\n" + url : unavailable].filter(Boolean).join("\n\n");
 
   const chatName = who.replace(/[*_`~]/g," ").replace(/\s+/g," ").trim() || "Your contact";
   const whatsapp = [
@@ -51,9 +52,12 @@ function alertTemplate(name,type,lat,lng,now=new Date(),live=null) {
       : journey ? "*" + chatName + "* didn’t check in before their journey timer ended."
       : "*" + chatName + "* sent an SOS.",
     start ? tip : "*Please call them now.*\nReplies here won’t reach them.",
-    timing, follow, url ? "📍 *" + where + "*\n" + url : unavailable
+    timing, ack, follow, url ? "📍 *" + where + "*\n" + url : unavailable
   ].filter(Boolean).join("\n\n");
 
+  const ackCard = ack ? `
+    <a href="${escapeHtml(ackUrl)}" style="display:block;background:#244ca5;border-radius:9px;padding:15px 8px;color:#fff;text-align:center;text-decoration:none;font:bold 16px Arial,sans-serif">Confirm receipt</a>
+    <p style="margin:10px 0 20px;color:#385661;font:14px/20px Arial,sans-serif">Confirm within one hour to let the sender know you saw this alert. Keep this link private.</p>` : "";
   const liveCard = live ? `
     <a href="${escapeHtml(live.url)}" style="display:block;background:#14213d;border-radius:9px;padding:15px 8px;color:#fff;text-align:center;text-decoration:none;font:bold 16px Arial,sans-serif">View live location</a>
     <p style="margin:10px 0 20px;color:#385661;font:14px/20px Arial,sans-serif">${note}</p>` : "";
@@ -73,7 +77,7 @@ function alertTemplate(name,type,lat,lng,now=new Date(),live=null) {
 
   const html = emailCard({
     subject, preview:headline + ". " + action, accent, tagBg, tagInk,
-    label, headline, action, panel:liveCard+map, tip,
+    label, headline, action, panel:ackCard+liveCard+map, tip,
     details:`  <p style="margin:0 0 22px;font:13px/20px Arial,sans-serif;color:#526779">${timing}</p>`,
     footer:"You received this alert as a trusted contact in SafeHer."
   });

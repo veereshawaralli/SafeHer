@@ -29,6 +29,16 @@ Choose **Forgot password?** on the login screen. Enter the address you registere
 
 Reset codes expire after ten minutes or five incorrect attempts. You can request a new code after one minute, up to five per address per hour. Signup codes and password reset codes are separate. Resetting the password signs out existing sessions without changing contacts or cancelling active journeys. Both SQLite and PostgreSQL update existing accounts automatically on startup. This uses the same Brevo settings as signup.
 
+## Emergency acknowledgements
+
+SOS and missed check-in messages include a private **Confirm receipt** link for each contact. The same contact can respond through either email or automatic WhatsApp. Opening a link previews the alert. Selecting **I received this alert** records the first confirmation time, even if the contact taps again. Journey start messages do not request a response.
+
+After sending, look under **Alert responses** below SOS. This panel refreshes about every six seconds while the page is visible and responses are pending. It shows each alert separately, including confirmed names and times. The count covers unique contacts whose message requests were accepted or have an uncertain outcome. A confirmation shows that someone used the private link. It cannot verify identity, promise help or cancel a timer or live location link.
+
+Links and results expire an hour after alert creation. Removing a contact revokes their links and removes their responses. Resetting the sender’s password invalidates all previous response links. The database stores a hash of each random token, with no additional location history. Anyone who receives a forwarded link can confirm under the original contact’s name, so keep it private.
+
+SafeHer uses the same public address as live sharing. If the link service is unavailable, SafeHer still attempts ordinary alerts. Localhost links only work on the machine running the server. To test with a phone, use a public HTTPS deployment and only contacts who agreed to a test.
+
 ## Live location sharing
 
 - Check **Share live location** before pressing SOS to send a one-hour link. Without the checkbox the SOS still works as before.

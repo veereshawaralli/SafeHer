@@ -48,6 +48,7 @@ function resultText(result) {
   if (e.failed) parts.push("Email failed for " + e.failed + " contact(s).");
   if (w.accepted || e.accepted) parts.push("Delivery unconfirmed.");
   else if (!w.unknown) parts.push("No live alert confirmed. Contact someone directly.");
+  if (result.acknowledgements===false) parts.push("Response links unavailable.");
   return parts.join(" ");
 }
 
@@ -79,6 +80,7 @@ async function loadContacts() {
       const result = await api("/api/contacts/" + c.id, {method:"DELETE"});
       if (!result.ok) return loadContacts();
       sharing.sync();
+      responses.sync();
       loadContacts();
     });
 
@@ -180,6 +182,7 @@ async function sendSOS() {
     if (token !== session) return;
     if (!res.ok) return setStatus(data.error || "Alert failed.", "error");
     if (data.live) sharing.start(data.live);
+    responses.sync();
     const w = data.whatsapp;
     const partial = w.skipped || w.failed || w.unknown || w.windowClosed || w.authError || data.email.failed || data.email.unknown;
     setStatus((live && !data.live ? "Live sharing didn’t start. " : "") +
@@ -189,6 +192,7 @@ async function sendSOS() {
     if (token === session) {
       setStatus("Request status unknown. Contact someone directly.", "error");
       sharing.sync();
+      responses.sync();
     }
   } finally { sosBtn.disabled = false; }
 }
@@ -224,6 +228,7 @@ function setJourneyMsg(text, type) {
 
 let journeyState = "none", journeyEnd = 0, refreshPending = false;
 function showJourney(state, endsAt, result) {
+  if (state!==journeyState && result) responses.sync();
   journeyState = state;
   journeyEnd = endsAt || 0;
   const running = state === "active";
@@ -502,6 +507,7 @@ function setAuthMode(mode) {
 
 function showApp(user) {
   currentUser = user;
+  responses.sync();
   sharing.sync();
   channelSettings();
   authScreen.hidden = true;
@@ -512,6 +518,7 @@ function showApp(user) {
 }
 
 function logout() {
+  responses.clear();
   sharing.logout();
   token = null;
   currentUser = null;

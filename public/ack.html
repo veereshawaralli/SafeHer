@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <title>Confirm receipt · SafeHer</title>
+  <link rel="icon" href="/safeher.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="viewer">
+    <header><img src="/safeher.svg" width="36" height="36" alt=""> SafeHer</header>
+    <section class="red">
+      <h1 id="title">Confirm receipt</h1>
+      <p id="issued" class="hint"></p>
+      <p>Call the sender directly to check on them. Confirming receipt won’t contact emergency services or end location sharing.</p>
+    </section>
+    <div class="readout">
+      <p id="state" role="status">Checking the alert…</p>
+      <button id="answer" class="primary" type="button" hidden>I received this alert</button>
+      <noscript>Enable JavaScript to confirm receipt.</noscript>
+    </div>
+    <p class="hint">Only confirm an alert meant for you. Anyone with this private link can respond under the saved contact’s name.</p>
+  </main>
+  <script src="/ack.js"></script>
+</body>
+</html>

@@ -13,7 +13,7 @@ function message(name,type,lat,lng) {
   return alertTemplate(name,type,lat,lng).whatsapp;
 }
 
-function createAlerts(env = process.env, request = global.fetch, mail = require("nodemailer")) {
+function createAlerts(env = process.env, request = global.fetch, mail = require("nodemailer"), receipts=null, origin=null) {
   const mode = env.WHATSAPP_MODE || "demo";
   const version = env.WHATSAPP_VERSION || "v27.0";
   const sender = env.WHATSAPP_PHONE_NUMBER_ID;
@@ -57,19 +57,14 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
       return "unknown";
     }
   }
-  async function whatsapp(id, contacts, text) {
+  async function whatsapp(id, numbers, skipped, content, record) {
     const state = settings(id).whatsapp;
-    const numbers = new Set();
-    const result = { mode: state, accepted: 0, skipped: 0, simulated: 0,
+    const result = { mode: state, accepted: 0, skipped, simulated: 0,
       failed: 0, windowClosed: 0, authError: 0, unknown: 0 };
-    for (const c of contacts) {
-      if (c.whatsappOptIn !== true) continue;
-      if (!eligible(id,c.phone)) { result.skipped++; continue; }
-      numbers.add(phoneNumber(c.phone));
-    }
     if (state === "demo") result.simulated = numbers.size;
     if (state === "live") {
-      const outcomes = await Promise.all([...numbers].map(n => sendOne(n,text)));
+      const outcomes = await Promise.all([...numbers].map(async ([n,c]) =>
+        record(c,await sendOne(n,content(c).whatsapp))));
       for (const key of outcomes) result[key]++;
     }
     return result;
@@ -90,14 +85,16 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
       return "unknown";
     }
   }
-  async function email(contacts, {subject,text,html}) {
+  async function email(targets, content, record) {
     const result = { enabled: emailEnabled, accepted: 0, failed: 0 };
     if (!result.enabled) return result;
-    const targets = [...new Set(contacts.map(c => c.email?.trim()).filter(Boolean))];
     if (brevo) {
       result.unknown = 0;
       // Separate requests keep contacts private from one another.
-      const responses = await Promise.all(targets.map(to => sendBrevo(to,subject,text,html)));
+      const responses = await Promise.all([...targets].map(async ([to,c]) => {
+        const {subject,text,html}=content(c);
+        return record(c,await sendBrevo(to,subject,text,html));
+      }));
       for (const outcome of responses) result[outcome]++;
       return result;
     }
@@ -108,22 +105,70 @@ function createAlerts(env = process.env, request = global.fetch, mail = require(
         ...(env.SMTP_HOST ? {host: env.SMTP_HOST, port, secure: port === 465} : {service:"gmail"}),
         auth, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 15000
       });
-      const results = await Promise.allSettled(targets.map(to => transport.sendMail({
-        from: env.EMAIL_FROM || env.EMAIL_USER, to: {address:to}, subject, text, html
-      })));
+      const results = await Promise.allSettled([...targets].map(async ([to,c]) => {
+        const {subject,text,html}=content(c);
+        const response=await transport.sendMail({
+          from: env.EMAIL_FROM || env.EMAIL_USER, to: {address:to}, subject, text, html
+        });
+        if (response?.accepted?.length) record(c,"accepted");
+        return response;
+      }));
       result.accepted = results.filter(r => r.status==="fulfilled" && r.value?.accepted?.length).length;
     } catch { /* Return counts only. Provider errors may contain personal information. */ }
-    result.failed = targets.length - result.accepted;
+    result.failed = targets.size - result.accepted;
     return result;
   }
   async function notify(user, type, lat, lng, live=null) {
-    const alert = alertTemplate(user.name,type,lat,lng,new Date(),live);
+    // Keep a single destination per channel and one response link per contact.
+    const numbers=new Map(), targets=new Map(), reached=new Set();
+    let skipped=0;
+    for (const c of user.contacts) {
+      const address=c.email?.trim();
+      if (emailEnabled && address && !targets.has(address)) targets.set(address,c);
+      if (c.whatsappOptIn!==true) continue;
+      if (!eligible(user.id,c.phone)) { skipped++; continue; }
+      const n=phoneNumber(c.phone);
+      if (!numbers.has(n)) numbers.set(n,c);
+    }
+    const recipients=new Set(targets.values());
+    if (settings(user.id).whatsapp==="live") for (const c of numbers.values()) recipients.add(c);
+    const emergency=type==="sos" || type==="journey";
+    let batch=null;
+    if (receipts && emergency && recipients.size && origin) {
+      // An optional response link must never hold up emergency delivery indefinitely.
+      let timer;
+      try {
+        const pending=receipts.issue(user,type,[...recipients],origin);
+        batch=await Promise.race([
+          pending,
+          new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1500);})
+        ]);
+        if (!batch) {
+          // A late insert has no corresponding message. Remove it when it completes.
+          pending.then(late=>late && receipts.discard(late.id,[...late.links.keys()]))
+            .catch(()=>console.warn("Late response cleanup deferred."));
+        }
+      } catch { console.warn("Sending alert without acknowledgement links."); }
+      finally { clearTimeout(timer); }
+    }
+    const now=new Date();
+    const content=c=>alertTemplate(user.name,type,lat,lng,now,live,batch?.links.get(c.id));
+    function record(c,outcome) {
+      if (outcome==="accepted" || outcome==="unknown") reached.add(c.id);
+      return outcome;
+    }
     const [wa, em] = await Promise.all([
-      whatsapp(user.id,user.contacts,alert.whatsapp), email(user.contacts,alert)
+      whatsapp(user.id,numbers,skipped,content,record), email(targets,content,record)
     ]);
+    if (batch) {
+      const failed=[...batch.links.keys()].filter(id=>!reached.has(id));
+      await receipts.discard(batch.id,failed).catch(()=>console.warn("Response cleanup deferred."));
+    }
     const status = wa.accepted + em.accepted ? "submitted" :
       (em.unknown || wa.unknown ? "unknown" : wa.simulated && !em.enabled ? "simulated" : "failed");
-    return { status, whatsapp: wa, email: em };
+    const result={ status, whatsapp: wa, email: em };
+    if (emergency && receipts && reached.size) result.acknowledgements=!!batch;
+    return result;
   }
   return { settings, eligible, notify, otpEnabled, sendBrevo };
 }

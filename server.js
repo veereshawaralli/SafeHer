@@ -1,7 +1,7 @@
 require("dotenv").config();
 const express = require("express");
 const path = require("path");
-const alerts = require("./alerts").createAlerts();
+let alerts;
 const {passwordChangedTemplate}=require("./alert-templates");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -253,6 +253,19 @@ app.post("/api/live/view",wrap(async(req,res)=>{
   res.json(point);
 }));
 
+// Opening a link, including by a message scanner, never records a response.
+app.get("/api/acknowledgements",auth,wrap(async(req,res)=>{
+  res.json({events:await store.receipts.recent(req.user.id)});
+}));
+for (const action of ["preview","confirm"]) {
+  app.post("/api/acknowledgements/"+action,wrap(async(req,res)=>{
+    if (!req.is("application/json")) return res.sendStatus(415);
+    const result=await store.receipts.access(req.body?.key,action==="confirm");
+    if (!result) return res.status(410).json({error:"Link unavailable."});
+    res.json(result);
+  }));
+}
+
 // ---------- SOS API ----------
 app.post("/api/sos", auth, wrap(async (req, res) => {
   const { lat, lng } = req.body;
@@ -312,6 +325,7 @@ app.use((err, req, res, next) => {
 async function start() {
   store = uri ? await require("./postgres").openPostgres(uri)
               : require("./database").openStore(process.env.SQLITE_PATH || undefined);
+  alerts = require("./alerts").createAlerts(process.env,global.fetch,require("nodemailer"),store.receipts,origin);
   signup = verifier(store.verification,JWT_SECRET,alerts.sendBrevo);
   if (!alerts.otpEnabled) console.warn("Signup requires BREVO_API_KEY and BREVO_SENDER_EMAIL.");
   const purge = () => store.verification.purge(Date.now()).catch(()=>console.error("Could not expire verification records."));
@@ -327,7 +341,10 @@ async function start() {
       return alerts.notify(user,type,lat,lng);
     }
   });
-  const expire=()=>store.locations.purge().catch(()=>console.warn("Location cleanup deferred."));
+  const expire=()=>{
+    store.locations.purge().catch(()=>console.warn("Location cleanup deferred."));
+    store.receipts.purge().catch(()=>console.warn("Acknowledgement cleanup deferred."));
+  };
   expire();
   setInterval(expire,60000).unref();
   const server = app.listen(PORT, process.env.HOST || (hosted ? "0.0.0.0" : "127.0.0.1"), () => {

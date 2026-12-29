@@ -299,3 +299,22 @@ footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
 .readout a { color: var(--blue); font-weight: 600; }
 .viewer iframe { border: 0; border-radius: 12px; width: 100%; height: 350px; margin-bottom: 14px; }
 .viewer footer { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 16px; }
+
+/* Alert responses */
+#answer[hidden] { display:none; }
+#answer:disabled { opacity:.7; cursor:wait; }
+#responses { margin-top:22px; }
+#response-note { color:#963e12; }
+.response {
+  margin:10px 0;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:white;
+  padding:14px 16px;
+  overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums;
+}
+.response p { margin:4px 0; }
+.response .received { color:#075e58; font-weight:600; }
+.response small { color:var(--muted); }
+#responses summary { cursor:pointer; color:var(--blue); padding:8px 0; }
