@@ -42,7 +42,7 @@ test("The fallback renderer draws moving geometry without GPS or an alert servic
   assert.ok(!frames[0].equals(frames[1]));
 });
 
-function countdown() {
+function countdown(reveal = null, window = {}) {
   const nodes = new Map();
   function element(id) {
     if (!nodes.has(id)) {
@@ -58,10 +58,33 @@ function countdown() {
   let time = 500000;
   const dashboard = require("node:vm").runInNewContext(read("dashboard.js") + "\n;dashboard", {
     Date: { now: () => time },
-    document: { getElementById: element, querySelector: () => null, querySelectorAll: () => [] },
+    window,
+    document: {
+      getElementById: element,
+      querySelector: selector => selector === ".brand-reveal" ? reveal : null,
+      querySelectorAll: () => [],
+    },
   });
   return { dashboard, element, advance: (ms) => { time += ms; dashboard.tick(); } };
 }
+
+test("Guardian intro can finish or be skipped and never runs on contact links", () => {
+  assert.match(read("index.html"), /class="brand-reveal" aria-hidden="true"/);
+  for (const page of ["track.html", "ack.html"]) assert.doesNotMatch(read(page), /brand-reveal/);
+  for (const action of ["click", "keydown", "animationend"]) {
+    const reveal = new EventTarget(), keyboard = new EventTarget();
+    let removals = 0;
+    reveal.remove = () => removals++;
+    countdown(reveal, keyboard);
+    const end = animationName => Object.assign(new Event("animationend"), { animationName });
+    reveal.dispatchEvent(end("reveal-name"));
+    assert.equal(removals, 0);
+    if (action === "keydown") keyboard.dispatchEvent(new Event(action));
+    else reveal.dispatchEvent(action === "click" ? new Event(action) : end("reveal-screen"));
+    keyboard.dispatchEvent(new Event("keydown"));
+    assert.equal(removals, 1);
+  }
+});
 
 test("Restored journey ring uses server time, stays in sync and waits for confirmation at zero", () => {
   const { dashboard, element, advance } = countdown();

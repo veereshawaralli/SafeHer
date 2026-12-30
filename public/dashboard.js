@@ -1,5 +1,18 @@
 // Presentation only. All account, location and alert requests stay in script.js.
 const dashboard = (() => {
+  const reveal = document.querySelector(".brand-reveal");
+  if (reveal) {
+    const dismiss = () => {
+      reveal.remove();
+      window.removeEventListener("keydown", dismiss);
+    };
+    reveal.addEventListener("click", dismiss);
+    reveal.addEventListener("animationend", event => {
+      if (event.animationName === "reveal-screen") dismiss();
+    });
+    window.addEventListener("keydown", dismiss);
+  }
+
   const el = (id) => document.getElementById(id);
   const nav = document.querySelector("nav");
   const pages = ["home", "contacts", "help"];

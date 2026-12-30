@@ -165,6 +165,82 @@ main {
   height: 44px;
   flex: none;
 }
+/* The page loads underneath this decoration. Without animation or mask support
+   the app is visible immediately. */
+.brand-reveal {
+  display: none;
+}
+@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  @supports (mask-composite: exclude) {
+    .brand-reveal {
+      --size: clamp(90px, 17vmin, 142px);
+      --center: calc(50% - 28px);
+      --mark: url(/guardian.png) 50% var(--center) / var(--size) var(--size) no-repeat;
+      --duration: 1050ms;
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: block;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+      visibility: hidden;
+      animation: reveal-screen var(--duration) linear;
+    }
+    .brand-reveal::before,
+    .brand-reveal::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+    .brand-reveal::before {
+      background: radial-gradient(ellipse at 50% 43%, #702b80, #41164f 56%, #2c1135);
+      mask: linear-gradient(white, white), var(--mark);
+      mask-composite: exclude;
+      /* Zoom through the solid upper curve, away from the transparent face. */
+      transform-origin: calc(50% + var(--size) * 0.1) calc(var(--center) - var(--size) * 0.29);
+      animation: reveal-cutout var(--duration) cubic-bezier(.64, 0, .92, .5);
+    }
+    .brand-reveal::after {
+      background: linear-gradient(155deg, white 20%, #eaddff 53%, #bc85ed 80%)
+        center var(--center) / var(--size) var(--size) no-repeat;
+      mask: var(--mark);
+      animation: reveal-mark var(--duration) ease-out;
+    }
+    .brand-reveal > span {
+      position: absolute;
+      top: calc(var(--center) + var(--size) / 2 + 14px);
+      width: 100%;
+      text-align: center;
+      color: white;
+      font-size: clamp(29px, 4.6vmin, 39px);
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -.055em;
+      animation: reveal-name var(--duration) ease-out;
+    }
+    .brand-reveal span span { color: #e3bdff; }
+  }
+}
+@keyframes reveal-screen {
+  /* A tap on the opaque splash must never trigger a covered SOS button. */
+  0%, 76% { visibility: visible; opacity: 1; pointer-events: auto; }
+  77% { visibility: visible; opacity: 1; pointer-events: none; }
+  100% { visibility: hidden; opacity: 0; pointer-events: none; }
+}
+@keyframes reveal-mark {
+  0%, 36% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes reveal-name {
+  0% { opacity: 0; transform: translateY(8px); }
+  23%, 36% { opacity: 1; transform: translateY(0); }
+  51%, 100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes reveal-cutout {
+  0%, 44% { transform: scale(1); }
+  100% { transform: scale(21); }
+}
 nav button,
 #times button,
 .mini {
