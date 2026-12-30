@@ -92,3 +92,89 @@ test("A legacy timer keeps its progress across polls and a new long journey rese
   assert.equal(element("journey-time").textContent, "12:00:00");
   assert.equal(element("journey-ring")["stroke-dashoffset"], "0");
 });
+
+async function openJourney(initial) {
+  const nodes = new Map(), listeners = {};
+  const noop = () => {};
+  function element(id) {
+    if (!nodes.has(id)) nodes.set(id, { textContent: "", addEventListener: noop });
+    return nodes.get(id);
+  }
+  let journey = initial;
+  const requests = [];
+  const tick = () => new Promise(resolve => setImmediate(resolve));
+  const context = {
+    document: {
+      getElementById: element, querySelector: element,
+      addEventListener: (name, fn) => { listeners[name] = fn; },
+    },
+    window: { addEventListener: noop },
+    localStorage: { getItem: () => "test-session" },
+    dashboard: { signedIn: noop, contacts: noop, journey: noop },
+    sharing: { sync: noop }, responses: { sync: noop }, setInterval: noop,
+    fetch: async (url, options) => {
+      requests.push(options?.method || "GET");
+      const data = url === "/api/journey" ? journey : url === "/api/contacts" ? [] : {};
+      return { ok: true, json: async () => data };
+    },
+  };
+  await require("node:vm").runInNewContext(read("script.js"), context);
+  await tick();
+  return {
+    requests,
+    message: () => element("journey-msg").textContent,
+    active: () => !element("journey-active").hidden,
+    async resume(next) {
+      journey = next;
+      listeners.visibilitychange();
+      await tick();
+    },
+  };
+}
+
+const completed = {
+  status: "submitted", endsAt: 123456,
+  result: { email: { accepted: 1 }, whatsapp: {} },
+};
+
+test("Opening the dashboard or returning to it never replays saved journey results", async () => {
+  for (const saved of [completed, { status: "failed" }, { status: "unknown" }]) {
+    const page = await openJourney(saved);
+    assert.equal(page.message(), "");
+    assert.equal(page.active(), false);
+    await page.resume(saved);
+    assert.equal(page.message(), "");
+    assert.ok(page.requests.every(method => method === "GET"));
+  }
+});
+
+test("A restored timer still reports a fresh missed check-in once, including while away", async () => {
+  const page = await openJourney({ status: "active", endsAt: completed.endsAt });
+  assert.equal(page.active(), true);
+  await page.resume(completed);
+  assert.equal(page.active(), false);
+  assert.match(page.message(), /Check-in missed.*Mail server accepted 1/);
+  await page.resume(completed);
+  assert.equal(page.message(), "");
+  await page.resume({ status: "active", endsAt: 234567 });
+  await page.resume({ status: "submitting", endsAt: 234567 });
+  assert.match(page.message(), /Submitting alerts/);
+  await page.resume({ status: "failed", endsAt: 234567 });
+  assert.match(page.message(), /Journey alert failed/);
+});
+
+test("An in-progress submission still reports uncertain delivery on completion", async () => {
+  const page = await openJourney({ status: "submitting", endsAt: completed.endsAt });
+  assert.match(page.message(), /Submitting alerts/);
+  await page.resume({ status: "unknown", endsAt: completed.endsAt });
+  assert.match(page.message(), /Alert delivery unknown/);
+});
+
+test("A different timer's saved outcome cannot replace a pending alert or cancellation", async () => {
+  const page = await openJourney({ status: "submitting", endsAt: 1 });
+  await page.resume(completed);
+  assert.equal(page.message(), "");
+  await page.resume({ status: "active", endsAt: 2 });
+  await page.resume({ status: "none" });
+  assert.equal(page.message(), "Timer cancelled.");
+});

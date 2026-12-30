@@ -225,15 +225,22 @@ const journeySetup = document.getElementById("journey-setup");
 const journeyActive = document.getElementById("journey-active");
 const journeyMsg = document.getElementById("journey-msg");
 
+let showingCheckInResult = false;
 function setJourneyMsg(text, type) {
+  showingCheckInResult = false;
   journeyMsg.textContent = text;
   journeyMsg.className = type || "";
 }
 
 const statusUnavailable = "Cannot confirm timer status. Contact help directly.";
 let journeyState = "none", journeyEnd = 0, refreshPending = false;
+function journeyPending() {
+  return journeyState === "active" || journeyState === "submitting";
+}
+
 function showJourney(state, endsAt, result, durationMs, serverNow) {
-  if (state!==journeyState && result) responses.sync();
+  // The API retains the last outcome. Only announce a timer we saw in progress.
+  const wasPending = journeyPending() && journeyEnd === endsAt;
   journeyState = state;
   journeyEnd = endsAt || 0;
   const running = state === "active";
@@ -241,10 +248,17 @@ function showJourney(state, endsAt, result, durationMs, serverNow) {
   journeyActive.hidden = !running;
 
   dashboard.journey(running ? endsAt : 0, durationMs, serverNow);
-  if (state === "unknown") setJourneyMsg("Alert delivery unknown. Contact someone directly.", "error");
-  if (state === "submitting") setJourneyMsg("Check-in missed. Submitting alerts…");
-  if (result) setJourneyMsg("Check-in missed. " + resultText(result), "error");
-  else if (state === "failed") setJourneyMsg("Journey alert failed. Contact someone directly.", "error");
+  if (state === "submitting") return setJourneyMsg("Check-in missed. Submitting alerts…");
+  if (running || state === "none" || !wasPending) return;
+  if (result) {
+    responses.sync();
+    setJourneyMsg("Check-in missed. " + resultText(result), "error");
+  } else if (state === "failed") {
+    setJourneyMsg("Journey alert failed. Contact someone directly.", "error");
+  } else {
+    setJourneyMsg("Alert delivery unknown. Contact someone directly.", "error");
+  }
+  showingCheckInResult = true;
 }
 
 // Ask the server for the timer state (works even after a page refresh).
@@ -258,7 +272,8 @@ async function refreshJourney() {
     const data = await res.json();
     if (session !== token || previous !== journeyEnd) return;
     if (journeyState === "active" && data.status === "none") setJourneyMsg("Timer cancelled.");
-    if (data.status === "active" && (journeyEnd !== data.endsAt || journeyMsg.textContent === statusUnavailable))
+    else if (journeyMsg.textContent === statusUnavailable ||
+        (journeyEnd !== data.endsAt && (data.status === "active" || journeyPending())))
       setJourneyMsg("");
     showJourney(data.status, data.endsAt, data.result, data.durationMs, data.serverNow);
   } catch {
@@ -320,14 +335,16 @@ let nextCheck = 0;
 setInterval(() => {
   if (!currentUser || document.hidden) return;
   if (journeyState === "active") dashboard.tick();
-  if (journeyState !== "active" && journeyState !== "submitting") return;
+  if (!journeyPending()) return;
   if (Date.now() >= nextCheck) {
     nextCheck = Date.now() + (dashboard.timeLeft() > 10000 ? 10000 : 2000);
     refreshJourney();
   }
 }, 1000);
 document.addEventListener("visibilitychange", () => {
-  if (currentUser && !document.hidden) refreshJourney();
+  if (!currentUser || document.hidden) return;
+  if (showingCheckInResult) setJourneyMsg("");
+  refreshJourney();
 });
 
 // ---------- login and register ----------
