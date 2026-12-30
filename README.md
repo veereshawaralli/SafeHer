@@ -39,10 +39,16 @@ Links and results expire an hour after alert creation. Removing a contact revoke
 
 SafeHer uses the same public address as live sharing. If the link service is unavailable, SafeHer still attempts ordinary alerts. Localhost links only work on the machine running the server. To test with a phone, use a public HTTPS deployment and only contacts who agreed to a test.
 
+## Journey timer
+
+Choose **15 min**, **30 min**, **1 hour** or **Custom** (1–720 minutes), then **Start journey**. The circular countdown uses the server deadline. Choose **I’m safe** to cancel before the deadline. At zero, wait for the server to report the alert status.
+
+SQLite and PostgreSQL add an optional journey duration column on startup. Existing timers keep their deadline. For older timers without a saved duration, the ring starts at the remaining time when you open the dashboard.
+
 ## Live location sharing
 
-- Check **Share live location** before pressing SOS to send a one-hour link. Without the checkbox the SOS still works as before.
-- For a journey, check **Send my contacts a live link** before starting. This sends an immediate, non-emergency update through the configured alert channels. A missed check-in sends a separate alert with the latest recorded position, its time and the same link. If live sharing is unavailable, the timer uses its original starting point when available.
+- Turn on **Share live location with SOS** before pressing **Send SOS** to send a one-hour link. When off, SOS still includes a one-time location if available.
+- For a journey, turn on **Share live location from the start** before starting. This sends an immediate, non-emergency update through the configured alert channels. A missed check-in sends a separate alert with the latest recorded position, its time and the same link. If live sharing is unavailable, the timer uses its original starting point when available.
 - Keep the sending tab visible, online and unlocked. The tab requests a fresh position roughly every eight seconds. Another device can stop sharing but cannot automatically take over sending. Closing the tab or logging out pauses updates and leaves the last position visible until revocation or expiry.
 - **Stop sharing** revokes only that link. Stopping journey sharing leaves the timer running. **I'm safe** cancels the active timer and revokes its link. After a missed check-in, sharing lasts up to one more hour. A new live SOS replaces the previous SOS link. Removing a trusted contact revokes all shared links for that account.
 - Anyone with the link can view it without logging in. Share only with consenting contacts. An alert already delivered may retain a static map link. The live page shows the last update time, warns after 30 seconds without a fix and offers an optional OpenStreetMap view. Opening a map sends coordinates to that map provider.

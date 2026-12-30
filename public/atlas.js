@@ -18,14 +18,18 @@ let x = 0,
   y = 0,
   cx = 0,
   cy = 0;
-stage.addEventListener("pointermove", (event) => {
-  const rect = stage.getBoundingClientRect();
-  x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-  y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
-});
-stage.onpointerleave = stage.onpointercancel = () => {
-  x = y = 0;
-};
+// The dashboard opens the map through a button over the artwork.
+for (const surface of [stage, document.getElementById("show-position")]) {
+  surface.addEventListener("pointermove", (event) => {
+    const rect = surface.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    y = ((event.clientY - rect.top) / rect.height) * 2 - 1;
+  });
+  surface.onpointerleave = surface.onpointercancel = () => {
+    x = y = 0;
+  };
+}
 function animate(now) {
   if (now - previous >= frameInterval) {
     seconds += Math.min(0.1, (now - previous) / 1000);

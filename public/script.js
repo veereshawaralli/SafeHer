@@ -223,7 +223,6 @@ document.querySelector('nav [data-view="help"]').addEventListener("click", async
 // ---------- safe-journey timer ----------
 const journeySetup = document.getElementById("journey-setup");
 const journeyActive = document.getElementById("journey-active");
-const journeyTime = document.getElementById("journey-time");
 const journeyMsg = document.getElementById("journey-msg");
 
 function setJourneyMsg(text, type) {
@@ -231,8 +230,9 @@ function setJourneyMsg(text, type) {
   journeyMsg.className = type || "";
 }
 
+const statusUnavailable = "Cannot confirm timer status. Contact help directly.";
 let journeyState = "none", journeyEnd = 0, refreshPending = false;
-function showJourney(state, endsAt, result) {
+function showJourney(state, endsAt, result, durationMs, serverNow) {
   if (state!==journeyState && result) responses.sync();
   journeyState = state;
   journeyEnd = endsAt || 0;
@@ -240,12 +240,7 @@ function showJourney(state, endsAt, result) {
   journeySetup.hidden = running;
   journeyActive.hidden = !running;
 
-  if (running) {
-    const secs = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
-    const mm = String(Math.floor(secs / 60)).padStart(2, "0");
-    const ss = String(secs % 60).padStart(2, "0");
-    journeyTime.textContent = `${mm}:${ss}`;
-  }
+  dashboard.journey(running ? endsAt : 0, durationMs, serverNow);
   if (state === "unknown") setJourneyMsg("Alert delivery unknown. Contact someone directly.", "error");
   if (state === "submitting") setJourneyMsg("Check-in missed. Submitting alerts…");
   if (result) setJourneyMsg("Check-in missed. " + resultText(result), "error");
@@ -261,9 +256,13 @@ async function refreshJourney() {
     const res = await api("/api/journey");
     if (!res.ok) throw Error("Status unavailable");
     const data = await res.json();
-    if (session === token && previous === journeyEnd) showJourney(data.status, data.endsAt, data.result);
+    if (session !== token || previous !== journeyEnd) return;
+    if (journeyState === "active" && data.status === "none") setJourneyMsg("Timer cancelled.");
+    if (data.status === "active" && (journeyEnd !== data.endsAt || journeyMsg.textContent === statusUnavailable))
+      setJourneyMsg("");
+    showJourney(data.status, data.endsAt, data.result, data.durationMs, data.serverNow);
   } catch {
-    if (session === token) setJourneyMsg("Cannot confirm timer status. Contact help directly.", "error");
+    if (session === token && previous === journeyEnd) setJourneyMsg(statusUnavailable, "error");
   } finally { refreshPending = false; }
 }
 
@@ -271,7 +270,9 @@ document.getElementById("journey-start").addEventListener("click", async event =
   const button = event.currentTarget;
   const session = token;
   const live = document.getElementById("journey-live").checked;
-  const minutes = document.getElementById("journey-mins").value;
+  const input = document.getElementById("journey-mins");
+  if (!input.reportValidity()) return;
+  const minutes = input.value;
   button.disabled = true;
   setJourneyMsg("Getting your location...");
   try {
@@ -287,8 +288,8 @@ document.getElementById("journey-start").addEventListener("click", async event =
     sharing.clear("journey");
     if (data.live) sharing.start(data.live);
     const detail = data.dispatch ? resultText(data.dispatch) : live ? "Live sharing didn’t start." : "";
-    setJourneyMsg("Journey started. " + detail, live && data.dispatch?.status!=="submitted" ? "error" : "ok");
-    showJourney("active", data.endsAt);
+    setJourneyMsg(detail ? "Journey started. " + detail : "", live && data.dispatch?.status!=="submitted" ? "error" : "ok");
+    showJourney("active", data.endsAt, null, data.durationMs, data.serverNow);
   } catch {
     if (session === token) {
       setJourneyMsg("Could not confirm the journey. Check the timer before trying again.", "error");
@@ -298,7 +299,9 @@ document.getElementById("journey-start").addEventListener("click", async event =
   } finally { button.disabled = false; }
 });
 
-document.getElementById("journey-cancel").addEventListener("click", async () => {
+document.getElementById("journey-cancel").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
   const session = token;
   try {
     const response = await api("/api/journey/cancel", { method: "POST" });
@@ -309,17 +312,17 @@ document.getElementById("journey-cancel").addEventListener("click", async () => 
     showJourney("none");
   } catch {
     if (session === token) setJourneyMsg("Could not confirm cancellation. Check the timer and sharing status.", "error");
-  }
+  } finally { button.disabled = false; }
 });
 
 // Update the countdown locally. Poll only for active or pending journeys.
 let nextCheck = 0;
 setInterval(() => {
   if (!currentUser || document.hidden) return;
-  if (journeyState === "active") showJourney("active",journeyEnd);
+  if (journeyState === "active") dashboard.tick();
   if (journeyState !== "active" && journeyState !== "submitting") return;
   if (Date.now() >= nextCheck) {
-    nextCheck = Date.now() + (journeyEnd > Date.now() + 10000 ? 10000 : 2000);
+    nextCheck = Date.now() + (dashboard.timeLeft() > 10000 ? 10000 : 2000);
     refreshJourney();
   }
 }, 1000);

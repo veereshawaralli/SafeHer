@@ -44,3 +44,29 @@ test("overdue timers resume once with latest contacts", async t=>{
   third.stop();
   db.close();
 });
+
+test("SQLite upgrades active journeys and persists new durations after restart", t => {
+  const dir = mkdtempSync(join(tmpdir(), "safeher-"));
+  const file = join(dir, "safeher.db");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  let store = openStore(file);
+  const id = store.create("Tester", "timer@example.invalid", "hash").id;
+  store.close();
+  const db = new (require("node:sqlite").DatabaseSync)(file);
+  const deadline = Date.now() + 900000;
+  db.exec("CREATE TABLE journeys(owner TEXT PRIMARY KEY, endsAt INTEGER, status TEXT, lat REAL, lng REAL, result TEXT, share_id TEXT)");
+  db.prepare("INSERT INTO journeys(owner,endsAt,status) VALUES(?,?,'active')").run(id, deadline);
+  db.close();
+  store = openStore(file);
+  let jobs = store.journeys({});
+  t.after(() => { jobs.stop(); store.close(); });
+  assert.equal(jobs.get(id).endsAt, deadline);
+  assert.equal(jobs.get(id).durationMs, null);
+  jobs.start(id, deadline, null, null, null, 900000);
+  jobs.stop();
+  store.close();
+  store = openStore(file);
+  jobs = store.journeys({});
+  assert.equal(jobs.get(id).durationMs, 900000);
+  assert.equal(jobs.get(id).status, "active");
+});

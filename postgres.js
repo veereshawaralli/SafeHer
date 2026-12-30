@@ -54,6 +54,10 @@ async function openPostgres(uri) {
             AND table_name='journeys' AND column_name='share_id') THEN
           ALTER TABLE safeher.journeys ADD COLUMN IF NOT EXISTS share_id text;
         END IF;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='safeher'
+            AND table_name='journeys' AND column_name='duration_ms') THEN
+          ALTER TABLE safeher.journeys ADD COLUMN IF NOT EXISTS duration_ms integer;
+        END IF;
       END $$;
       ${require("./tracking").schema(true)}
       ${require("./acknowledgements").schema(true)}
@@ -137,16 +141,17 @@ function schedule(query,lookup,alerts) {
   tick();
   return {
     async get(id) {
-      const row=(await query("SELECT status,ends_at,result FROM safeher.journeys WHERE owner=$1",[id])).rows[0];
-      return row ? {status:row.status,endsAt:Number(row.ends_at),result:row.result} : {status:"none"};
+      const row=(await query("SELECT status,ends_at,duration_ms,result FROM safeher.journeys WHERE owner=$1",[id])).rows[0];
+      return row ? {status:row.status,endsAt:Number(row.ends_at),durationMs:row.duration_ms,result:row.result} : {status:"none"};
     },
-    async start(id,end,lat,lng,shareId=null) {
-      const r=await query(`INSERT INTO safeher.journeys(owner,ends_at,status,lat,lng,share_id)
-        VALUES($1,$2,'active',$3,$4,$5)
+    async start(id,end,lat,lng,shareId=null,durationMs=null) {
+      const r=await query(`INSERT INTO safeher.journeys(owner,ends_at,status,lat,lng,share_id,duration_ms)
+        VALUES($1,$2,'active',$3,$4,$5,$6)
         ON CONFLICT(owner) DO UPDATE SET ends_at=EXCLUDED.ends_at,status='active',
-        lat=EXCLUDED.lat,lng=EXCLUDED.lng,share_id=EXCLUDED.share_id,result=NULL,claimed_at=NULL
+        lat=EXCLUDED.lat,lng=EXCLUDED.lng,share_id=EXCLUDED.share_id,
+        duration_ms=EXCLUDED.duration_ms,result=NULL,claimed_at=NULL
         WHERE safeher.journeys.status <> 'submitting'`,
-        [id,end,Number.isFinite(lat)?lat:null,Number.isFinite(lng)?lng:null,shareId]);
+        [id,end,Number.isFinite(lat)?lat:null,Number.isFinite(lng)?lng:null,shareId,durationMs]);
       return r.rowCount===1;
     },
     async cancel(id) {

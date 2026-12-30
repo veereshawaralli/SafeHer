@@ -32,19 +32,21 @@ const dashboard = (() => {
     for (const button of el("times").children)
       button.setAttribute("aria-pressed", String(button.dataset.min === value));
     el("custom").hidden = !!value;
+    el("custom-time").setAttribute("aria-expanded", String(!value));
     if (value) mins.value = value;
     else mins.select();
   }
   for (const button of el("times").children) button.onclick = () => preset(button.dataset.min);
+  el("custom-time").onclick = () => preset(el("custom").hidden ? "" : "15");
   function signedIn(user) {
     const name = user?.name?.trim().split(/\s+/)[0] || "";
     el("position-view").dispatchEvent(new Event("dismiss"));
     el("welcome").hidden = !!user;
     nav.hidden = el("profile").hidden = !user;
-    el("first-name").textContent = el("greeting").textContent = name;
+    el("first-name").textContent = name;
     el("profile").querySelector(".badge").textContent = Array.from(name)[0]?.toUpperCase() || "";
     el("who").textContent = user ? "Signed in as " + user.name : "";
-    document.querySelector(user ? "#sos-card" : ".intro").prepend(el("art"));
+    document.querySelector(user ? ".map-tile" : ".intro").prepend(el("art"));
     if (user) view("home");
     else {
       document.querySelectorAll("dialog[open]").forEach((dialog) => dialog.close());
@@ -73,7 +75,7 @@ const dashboard = (() => {
       const row = document.createElement("button");
       row.className = "person";
       row.innerHTML =
-        '<span class="badge"></span><span><strong></strong><small></small></span><svg aria-hidden="true"><use href="#next"/></svg>';
+        '<span class="badge"></span><span><strong></strong><small class="sr-only"></small></span>';
       row.querySelector(".badge").textContent = contact.name
         .trim()
         .split(/\s+/)
@@ -95,5 +97,39 @@ const dashboard = (() => {
       quick.append(all);
     }
   }
-  return { signedIn, contacts };
+  // Only the server decides whether a journey ended or sent an alert.
+  let deadline = 0,
+    duration = 0,
+    offset = 0;
+  function timeLeft() {
+    return Math.max(0, deadline - (Date.now() + offset));
+  }
+  function tick() {
+    const ms = timeLeft();
+    const seconds = Math.ceil(ms / 1000);
+    const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+    if (!parts[0]) parts.shift();
+    const clock = el("journey-time");
+    clock.textContent = parts.map((n) => String(n).padStart(2, "0")).join(":");
+    clock.classList.toggle("hours", parts.length === 3);
+    el("journey-ring").setAttribute("stroke-dashoffset", String(1000 * (1 - Math.min(1, ms / duration))));
+    el("journey-caption").textContent = ms ? "Time left" : "Checking status…";
+  }
+  function journey(end, durationMs, serverNow) {
+    const changed = end !== deadline;
+    deadline = end;
+    offset = serverNow ? serverNow - Date.now() : 0;
+    // A timer created before the duration column existed has only its deadline.
+    if (durationMs > 0) duration = durationMs;
+    else if (changed) duration = Math.max(1, timeLeft());
+    if (end) tick();
+    if (!changed) return;
+    const home = el("home");
+    home.classList.toggle("running", !!end);
+    if (!home.hidden && !el("app").hidden && !document.querySelector("dialog[open]")) {
+      (end ? el("journey-title") : el("journey-start")).focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }
+  return { signedIn, contacts, journey, tick, timeLeft };
 })();

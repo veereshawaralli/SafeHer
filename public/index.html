@@ -2,10 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>SafeHer</title>
     <link rel="icon" type="image/svg+xml" sizes="any" href="/safeher.svg" />
-    <meta name="theme-color" content="#081221" />
+    <meta name="theme-color" content="#f6f2fc" />
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -93,7 +93,7 @@
         <div class="card hero intro">
           <div id="art">
             <div id="stage" aria-hidden="true">
-              <img src="atlas.webp" alt="" width="720" height="540" /><canvas hidden></canvas>
+              <img src="lilac-city.webp" alt="" width="720" height="480" /><canvas hidden></canvas>
             </div>
             <button type="button" id="pause" aria-label="Pause animation" hidden></button>
           </div>
@@ -142,50 +142,71 @@
       </div>
       <noscript>Enable JavaScript to use SafeHer.</noscript>
       <div id="app" hidden>
-        <div id="home" class="split" tabindex="-1">
+        <div id="home" tabindex="-1">
+          <h1 class="sr-only">Safety dashboard</h1>
           <div class="left">
-            <section class="card hero" id="sos-card">
-              <button type="button" id="show-position" data-open="map-permission" hidden>
-                <svg aria-hidden="true"><use href="#pin" /></svg> View my location
+            <section class="card people">
+              <div class="line">
+                <h2>Trusted contacts</h2>
+                <button id="add-shortcut">
+                  <svg aria-hidden="true"><use href="#add" /></svg> Add
+                </button>
+              </div>
+              <div id="quick"></div>
+            </section>
+            <div class="map-tile">
+              <button
+                type="button"
+                id="show-position"
+                data-open="map-permission"
+                aria-label="View map of my location"
+                hidden
+              >
+                <span class="map-label"
+                  ><span class="map-title">My location</span>View map
+                  <svg aria-hidden="true"><use href="#next" /></svg
+                ></span>
               </button>
-              <section id="position-view" aria-label="My location" hidden>
-                <div class="position-bar">
-                  <strong>My location</strong>
-                  <button type="button" id="hide-position">
-                    Hide map <svg aria-hidden="true"><use href="#close" /></svg>
-                  </button>
+            </div>
+            <section id="position-view" aria-label="My location" hidden>
+              <div class="position-bar">
+                <strong>My location</strong>
+                <button type="button" id="hide-position">
+                  Hide map <svg aria-hidden="true"><use href="#close" /></svg>
+                </button>
+              </div>
+              <div id="position-map" hidden>
+                <div id="map-plane">
+                  <div id="street-tiles"></div>
+                  <span id="accuracy-ring"></span>
                 </div>
-                <div id="position-map" hidden>
-                  <div id="map-plane">
-                    <div id="street-tiles"></div>
-                    <span id="accuracy-ring"></span>
-                  </div>
-                  <img id="position-pin" src="map-pin.webp" alt="" width="40" height="52" />
-                  <div class="position-controls">
-                    <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
-                    <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
-                    <button type="button" id="map-tilt" aria-label="Switch to flat map">2D</button>
-                  </div>
+                <img id="position-pin" src="map-pin.webp" alt="" width="40" height="52" />
+                <div class="position-controls">
+                  <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+                  <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+                  <button type="button" id="map-tilt" aria-label="Switch to flat map">2D</button>
                 </div>
-                <a
-                  href="https://www.openstreetmap.org/copyright"
-                  id="map-credit"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  hidden
-                  >© OpenStreetMap contributors</a
-                >
-                <p id="position-note" role="status"></p>
-                <p id="position-details"></p>
-                <button type="button" id="retry-position" hidden>Try again</button>
-              </section>
-              <h1>Hello, <span id="greeting"></span></h1>
-              <p class="hint" id="summary">Send your location to your trusted contacts.</p>
-              <button id="sos-btn" type="button">
-                <svg aria-hidden="true"><use href="#waves" /></svg> Send SOS
-              </button>
+              </div>
+              <a
+                href="https://www.openstreetmap.org/copyright"
+                id="map-credit"
+                target="_blank"
+                rel="noopener noreferrer"
+                hidden
+                >© OpenStreetMap contributors</a
+              >
+              <p id="position-note" role="status"></p>
+              <p id="position-details"></p>
+              <button type="button" id="retry-position" hidden>Try again</button>
+            </section>
+
+            <button id="sos-btn" type="button" aria-describedby="summary">
+              <svg aria-hidden="true"><use href="#waves" /></svg> Send SOS
+            </button>
+            <div class="sos-details">
+              <p class="sr-only" id="summary">Send your location to your trusted contacts.</p>
               <label class="opt"
-                ><svg aria-hidden="true"><use href="#pin" /></svg> Share live location
+                ><svg aria-hidden="true"><use href="#pin" /></svg> Share live location with SOS
                 <input
                   type="checkbox"
                   role="switch"
@@ -203,7 +224,7 @@
                 <button id="sos-stop" class="mini" type="button">Stop SOS sharing</button>
               </div>
               <p id="sos-status" role="status" aria-live="polite"></p>
-            </section>
+            </div>
             <section class="card" id="responses" hidden>
               <h2>Alert responses</h2>
               <p class="hint">
@@ -216,20 +237,41 @@
           </div>
           <div class="right">
             <section class="card trip">
-              <h2>
-                <svg aria-hidden="true"><use href="#clock" /></svg> Journey timer
-              </h2>
               <div id="journey-setup">
+                <div class="line">
+                  <h2>
+                    <svg class="route" viewBox="0 0 40 32" aria-hidden="true">
+                      <path
+                        d="M9 24C7 21 2 16 2 11a7 7 0 1 1 14 0C16 15 12 21 9 24ZM31 19C29 16 25 11 25 8a6 6 0 1 1 12 0C37 11 33 16 31 19Z"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                      <circle cx="9" cy="11" r="2.7" fill="white" stroke="none" />
+                      <circle cx="31" cy="8" r="2.4" fill="white" stroke="none" />
+                      <path stroke-width="2.6" stroke-dasharray="4 5" d="M9 28Q28 31 31 21" /></svg
+                    >Journey timer
+                  </h2>
+                  <button id="custom-time" aria-controls="custom" aria-expanded="false" class="link-btn">
+                    Custom
+                  </button>
+                </div>
                 <p class="hint">Alert your contacts if you miss your check-in.</p>
                 <div id="times" role="group" aria-label="Journey duration">
                   <button type="button" data-min="15" aria-pressed="true">15 min</button>
                   <button type="button" data-min="30" aria-pressed="false">30 min</button>
                   <button type="button" data-min="60" aria-pressed="false">1 hour</button>
-                  <button type="button" data-min="" aria-pressed="false">Custom</button>
                 </div>
                 <div id="custom" hidden>
                   <label for="journey-mins">Minutes until check-in (1–720)</label>
-                  <input id="journey-mins" type="number" min="1" max="720" value="15" autocomplete="off" />
+                  <input
+                    id="journey-mins"
+                    type="number"
+                    required
+                    min="1"
+                    max="720"
+                    value="15"
+                    autocomplete="off"
+                  />
                 </div>
                 <label class="opt"
                   ><input
@@ -248,9 +290,45 @@
                   Start journey <svg aria-hidden="true"><use href="#arrow" /></svg>
                 </button>
               </div>
+
               <div id="journey-active" hidden>
-                <p id="journey-time" class="countdown">00:00</p>
-                <button id="journey-cancel" type="button" class="primary safe">I'm safe, cancel timer</button>
+                <h2 id="journey-title" tabindex="-1">Journey in progress</h2>
+                <div class="dial">
+                  <svg viewBox="0 0 260 260" aria-hidden="true">
+                    <circle
+                      class="ticks"
+                      cx="130"
+                      cy="130"
+                      r="116"
+                      pathLength="600"
+                      stroke-dasharray="5.5 4.5"
+                    />
+                    <circle
+                      id="journey-ring"
+                      cx="130"
+                      cy="130"
+                      r="116"
+                      pathLength="1000"
+                      stroke-dasharray="1000"
+                      transform="rotate(-90 130 130)"
+                    />
+                  </svg>
+                  <div>
+                    <p id="journey-time" role="timer" aria-label="Journey time remaining">00:00</p>
+                    <span id="journey-caption">Time left</span>
+                  </div>
+                </div>
+                <button
+                  id="journey-cancel"
+                  type="button"
+                  class="primary safe"
+                  aria-label="I’m safe, cancel timer"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m7 12 3.5 3.5L17 9" /></svg
+                  >I’m safe
+                </button>
               </div>
               <div id="journey-panel" class="sharing" hidden>
                 <strong id="journey-until"></strong>
@@ -263,26 +341,15 @@
               <button data-open="siren" class="tool">
                 <span class="glyph"
                   ><svg aria-hidden="true"><use href="#alert" /></svg></span
-                ><span id="siren-label">Siren</span><svg aria-hidden="true"><use href="#next" /></svg>
+                ><span id="siren-label">Siren</span>
               </button>
               <button data-open="fake" class="tool">
                 <span class="glyph"
                   ><svg aria-hidden="true"><use href="#phone" /></svg></span
-                >Fake call <svg aria-hidden="true"><use href="#next" /></svg>
+                >Fake call
               </button>
             </div>
             <p id="tools-msg" role="status"></p>
-            <section class="card people">
-              <div class="line">
-                <h2>
-                  <svg aria-hidden="true"><use href="#people" /></svg> Trusted contacts
-                </h2>
-                <button id="add-shortcut">
-                  <svg aria-hidden="true"><use href="#add" /></svg> Add
-                </button>
-              </div>
-              <div id="quick"></div>
-            </section>
           </div>
         </div>
         <section class="card" id="contacts" tabindex="-1" hidden>

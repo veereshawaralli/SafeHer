@@ -8,9 +8,11 @@ function scheduler(db, lookup, alerts) {
   UPDATE journeys SET status='unknown' WHERE status='submitting';`);
   if (!db.prepare("PRAGMA table_info(journeys)").all().some(c=>c.name==="share_id"))
     db.exec("ALTER TABLE journeys ADD COLUMN share_id TEXT");
-  const get = db.prepare('SELECT status, endsAt, result FROM journeys WHERE owner=?');
-  const start = db.prepare(`INSERT OR REPLACE INTO journeys(owner,endsAt,status,lat,lng,share_id)
-    VALUES(?,?,'active',?,?,?)`);
+  if (!db.prepare("PRAGMA table_info(journeys)").all().some(c=>c.name==="durationMs"))
+    db.exec("ALTER TABLE journeys ADD COLUMN durationMs INTEGER");
+  const get = db.prepare('SELECT status, endsAt, durationMs, result FROM journeys WHERE owner=?');
+  const start = db.prepare(`INSERT OR REPLACE INTO journeys(owner,endsAt,status,lat,lng,share_id,durationMs)
+    VALUES(?,?,'active',?,?,?,?)`);
   const cancel = db.prepare("DELETE FROM journeys WHERE owner=? AND status='active'");
   const due = db.prepare("SELECT owner,lat,lng,share_id FROM journeys WHERE status='active' AND endsAt<=?");
   const claim = db.prepare("UPDATE journeys SET status='submitting',lat=NULL,lng=NULL WHERE owner=? AND status='active'");
@@ -35,9 +37,9 @@ function scheduler(db, lookup, alerts) {
       const row = get.get(id);
       return row ? {...row,result:JSON.parse(row.result)} : {status:"none"};
     },
-    start(id,end,lat,lng,shareId=null) {
+    start(id,end,lat,lng,shareId=null,durationMs=null) {
       if (get.get(id)?.status === "submitting") return false;
-      start.run(id,end,Number.isFinite(lat)?lat:null,Number.isFinite(lng)?lng:null,shareId);
+      start.run(id,end,Number.isFinite(lat)?lat:null,Number.isFinite(lng)?lng:null,shareId,durationMs);
       return true;
     },
     cancel(id) { return cancel.run(id).changes > 0; },

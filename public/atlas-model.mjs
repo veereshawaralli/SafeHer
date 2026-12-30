@@ -6,10 +6,10 @@ export function makeCity(T) {
   const swatches = {
     ice: ["#ad9be2", "#eeeaff", "#ffffff", "#ffffff"],
     berry: ["#7d1436", "#de3758", "#ff8491", "#ffdbd9"],
-    mint: ["#006472", "#0bb5a3", "#72ffde", "#defff9"],
-    navy: ["#07152c", "#0a3051", "#34678e", "#5fa0cb"],
-    building: ["#0d2549", "#346897", "#629bc3", "#9bdaff"],
-    road: ["#133250", "#295784", "#5794c3", "#94daff"],
+    lilac: ["#9f4ece", "#d484ff", "#f3d6ff", "#ffffff"],
+    plum: ["#431d64", "#8250aa", "#bb92e1", "#dec6ff"],
+    building: ["#502573", "#a177c9", "#d7bcff", "#f2eaff"],
+    road: ["#593873", "#aa80d6", "#dec5ff", "#fbf5ff"],
   };
   const color = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
   // Bake the highlights into small matcap textures once.
@@ -124,9 +124,9 @@ export function makeCity(T) {
     floor = group(city);
   floor.rotation.x = -pi / 2;
   for (const [z, m, th] of [
-    [-0.2, "navy", 0.18],
-    [-0.065, "mint", 0.035],
-    [0.006, "navy", 0.06],
+    [-0.2, "plum", 0.18],
+    [-0.065, "lilac", 0.035],
+    [0.006, "plum", 0.06],
   ])
     raised(floor, m, square(1.87, 1.32, 0.16), 0, 0, z, th, 0.032);
   for (let a of [-1.34, -0.52, 0.35, 1.14]) box(city, "road", a, 0.063, 0, 0.12, 0.015, 2.63);
@@ -142,17 +142,17 @@ export function makeCity(T) {
           h = 0.04 + rnd() * (z < 0 ? 0.59 : 0.25);
         if (Math.abs(x - 0.35) < 0.28 && Math.abs(z + 0.22) < 0.31) continue;
         box(city, rnd() < 0.5 ? "building" : "road", x, 0.062 + h / 2, z, w, h, 0.23);
-        if (rnd() < 0.33) box(city, "mint", x, 0.066 + h, z, w * 0.68, 0.01, 0.13);
+        if (rnd() < 0.33) box(city, "lilac", x, 0.066 + h, z, w * 0.68, 0.01, 0.13);
       }
     }
   const v = (x, z) => new T.Vector3(x, 0.102, z),
     trail = [v(-1.34, 0.9), v(-1.34, 0.62), v(-0.52, 0.62), v(-0.52, -0.22), v(0.35, -0.22)];
   let curve = new T.CurvePath();
   for (let i = 1; i < trail.length; i++) curve.add(new T.LineCurve3(trail[i - 1], trail[i]));
-  mesh(new T.TubeGeometry(curve, 90, 0.031, 8, false), "mint", city);
+  mesh(new T.TubeGeometry(curve, 90, 0.031, 8, false), "lilac", city);
   let runner = orb(city, "ice", 0, 0, 0, 0.086);
-  orb(city, "mint", -1.34, 0.11, 0.9, 0.127, 0.045, 0.127);
-  let ping = ring(city, "mint", 0.35, 0.113, -0.22, 0.227, 0.034);
+  orb(city, "lilac", -1.34, 0.11, 0.9, 0.127, 0.045, 0.127);
+  let ping = ring(city, "lilac", 0.35, 0.113, -0.22, 0.227, 0.034);
   ping.rotation.x = -pi / 2;
   const pin = group(city, 0.35, 1.08, -0.22),
     shape = new T.Shape();
@@ -162,7 +162,7 @@ export function makeCity(T) {
   shape.bezierCurveTo(0.52, -0.1, 0.19, -0.48, 0, -0.71);
   raised(pin, "berry", shape, 0, 0, 0, 0.185, 0.073);
   orb(pin, "ice", 0, 0.185, 0.17, 0.294, 0.294, 0.103);
-  glint(-1.47, 1.07, 0, 0.145, "mint");
+  glint(-1.47, 1.07, 0, 0.145, "lilac");
   glint(1.79, 0.91, 0, 0.1, "ice");
   updates.push((t, x, y) => {
     city.rotation.set(0.51 + 0.047 * Math.sin(t) + 0.13 * y, -0.57 + 0.24 * Math.sin(0.71 * t) + 0.46 * x, 0);

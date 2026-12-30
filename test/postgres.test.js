@@ -71,7 +71,10 @@ test("PostgreSQL partitions accounts and competing workers claim a check-in once
     }};
     const first=store.journeys(alerts);
     jobs.push(first);
-    await first.start(ids[0],Date.now()+60000,0,77);
+    await first.start(ids[0],Date.now()+60000,0,77,null,60000);
+    assert.equal((await first.get(ids[0])).durationMs,60000);
+    await first.start(ids[0],Date.now()+900000,0,77,null,900000);
+    assert.equal((await first.get(ids[0])).durationMs,900000);
     assert.equal(await first.cancel(ids[0]),true);
     await first.start(ids[0],Date.now()-1,0,77);
     jobs.push(store.journeys(alerts),store.journeys(alerts));

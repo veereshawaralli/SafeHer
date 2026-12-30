@@ -41,3 +41,54 @@ test("The fallback renderer draws moving geometry without GPS or an alert servic
   assert.ok(frames[0].some((value) => value));
   assert.ok(!frames[0].equals(frames[1]));
 });
+
+function countdown() {
+  const nodes = new Map();
+  function element(id) {
+    if (!nodes.has(id)) {
+      nodes.set(id, {
+        hidden: true,
+        children: [],
+        classList: { toggle(key, enabled) { element(id)[key] = enabled; } },
+        setAttribute(key, value) { this[key] = value; },
+      });
+    }
+    return nodes.get(id);
+  }
+  let time = 500000;
+  const dashboard = require("node:vm").runInNewContext(read("dashboard.js") + "\n;dashboard", {
+    Date: { now: () => time },
+    document: { getElementById: element, querySelector: () => null, querySelectorAll: () => [] },
+  });
+  return { dashboard, element, advance: (ms) => { time += ms; dashboard.tick(); } };
+}
+
+test("Restored journey ring uses server time, stays in sync and waits for confirmation at zero", () => {
+  const { dashboard, element, advance } = countdown();
+  dashboard.journey(160000, 120000, 100000);
+  const clock = element("journey-time");
+  const ring = element("journey-ring");
+  assert.equal(clock.textContent, "01:00");
+  assert.equal(ring["stroke-dashoffset"], "500");
+  advance(30000);
+  assert.equal(clock.textContent, "00:30");
+  assert.equal(ring["stroke-dashoffset"], "750");
+  advance(32000);
+  assert.equal(clock.textContent, "00:00");
+  assert.equal(ring["stroke-dashoffset"], "1000");
+  assert.equal(element("journey-caption").textContent, "Checking status…");
+  assert.equal(element("home").running, true);
+  dashboard.journey(0);
+  assert.equal(element("home").running, false);
+});
+
+test("A legacy timer keeps its progress across polls and a new long journey resets the dial", () => {
+  const { dashboard, element, advance } = countdown();
+  dashboard.journey(160000, null, 100000);
+  advance(30000);
+  dashboard.journey(160000, null, 130000);
+  assert.equal(element("journey-ring")["stroke-dashoffset"], "500");
+  dashboard.journey(100000 + 43200000, 43200000, 100000);
+  assert.equal(element("journey-time").textContent, "12:00:00");
+  assert.equal(element("journey-ring")["stroke-dashoffset"], "0");
+});

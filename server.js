@@ -288,7 +288,7 @@ app.post("/api/sos", auth, wrap(async (req, res) => {
 
 // ---------- Safe-journey timer API ----------
 
-app.get("/api/journey", auth, wrap(async (req,res) => res.json(await journeys.get(req.user.id))));
+app.get("/api/journey", auth, wrap(async (req,res) => res.json({...await journeys.get(req.user.id),serverNow:Date.now()})));
 
 app.post("/api/journey/start", auth, wrap(async (req, res) => {
   const { minutes, lat, lng } = req.body;
@@ -303,13 +303,14 @@ app.post("/api/journey/start", auth, wrap(async (req, res) => {
   }
   if (!await signup.limit("journey",id,12,10))
     return res.status(429).json({error:"Too many journey starts. Please try later."});
-  const endsAt = Date.now() + Math.round(mins * 60000);
+  const durationMs = Math.round(mins * 60000);
+  const endsAt = Date.now() + durationMs;
   const shareId=requestedShare(req.body);
-  if (!await journeys.start(id,endsAt,lat,lng,shareId))
+  if (!await journeys.start(id,endsAt,lat,lng,shareId,durationMs))
     return res.status(409).json({error:"Alert submission in progress."});
   const row=await beginShare(req.user,"journey",shareId,lat,lng,endsAt+tracking.hour);
   const dispatch=row ? await alerts.notify(req.user,"journey-start",lat,lng,forContact(row)) : null;
-  res.json({status:"active",endsAt,live:summary(row),dispatch});
+  res.json({status:"active",endsAt,durationMs,serverNow:Date.now(),live:summary(row),dispatch});
 }));
 
 app.post("/api/journey/cancel", auth, wrap(async (req,res) => {
