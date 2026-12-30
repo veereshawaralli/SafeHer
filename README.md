@@ -39,6 +39,12 @@ Links and results expire an hour after alert creation. Removing a contact revoke
 
 SafeHer uses the same public address as live sharing. If the link service is unavailable, SafeHer still attempts ordinary alerts. Localhost links only work on the machine running the server. To test with a phone, use a public HTTPS deployment and only contacts who agreed to a test.
 
+## Siren and fake call
+
+Lower the device volume before testing **Siren**. The sound repeats a long sweep and two shorter sweeps. **Stop siren** or closing the dialog stops playback. Starting the siren cancels a pending fake call.
+
+**Fake call** rings immediately or after 5, 15 or 30 seconds. Keep the page open and visible. You can cancel the delay, choose **Remind Me** to ring again, or answer to show a call timer and keypad. The buttons simulate a call locally. They never dial, send messages, use the microphone or contact trusted people. Browser audio and vibration support varies by device.
+
 ## Journey timer
 
 Choose **15 min**, **30 min**, **1 hour** or **Custom** (1–720 minutes), then **Start journey**. The circular countdown uses the server deadline. Choose **I’m safe** to cancel before the deadline. At zero, wait for the server to report the alert status.

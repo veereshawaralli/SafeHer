@@ -1,0 +1,310 @@
+/* System typography and a full viewport, including on phones with a home indicator. */
+html:has(#call-screen[open]) {
+  overflow: hidden;
+}
+#call-screen {
+  --key: clamp(56px, min(19vw, 9.8dvh), 80px);
+  --col: clamp(84px, 27vw, 116px);
+  --bottom: max(env(safe-area-inset-bottom), clamp(18px, 8dvh, 86px));
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background:
+    radial-gradient(ellipse 72% 44% at 98% 49%, #e4a39291, transparent 93%),
+    radial-gradient(ellipse 80% 49% at 0% 45%, #487995bf, transparent 91%),
+    linear-gradient(154deg, #172843 0%, #505578 38%, #60435e 60%, #1a1c30 97%);
+  color: white;
+  font:
+    16px/1.2 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
+  text-align: center;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#call-screen::backdrop {
+  background: #19263e;
+}
+.call-layout {
+  margin: auto;
+  width: min(100%, 480px);
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: max(env(safe-area-inset-top), clamp(24px, 11dvh, 112px)) 14px var(--bottom);
+}
+#call-screen button {
+  flex-direction: column;
+  justify-content: center;
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  gap: 9px;
+  min-height: 44px;
+  border-radius: 16px;
+  touch-action: manipulation;
+}
+#call-screen button:focus-visible {
+  outline-color: white;
+}
+.caller {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+#call-initials {
+  width: clamp(76px, 13dvh, 126px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin-bottom: 10px;
+  font-size: clamp(30px, 5.4dvh, 50px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  background: linear-gradient(170deg, #b4c3d4, #687996);
+  box-shadow:
+    inset 0 1px 1px #ffffff38,
+    0 5px 26px #101a3120;
+}
+#call-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: clamp(32px, 9vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.034em;
+  line-height: 1.15;
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+}
+#call-status {
+  font-size: 21px;
+  color: #ffffffdc;
+  font-variant-numeric: tabular-nums;
+}
+#incoming {
+  width: min(89%, 344px);
+  padding-bottom: 2dvh;
+}
+.incoming-row {
+  display: flex;
+  justify-content: space-between;
+}
+.incoming-row button {
+  width: max(85px, var(--key));
+}
+.extras {
+  margin-bottom: clamp(24px, 7.6dvh, 76px);
+  font-size: 14px;
+}
+.extras svg {
+  width: 26px;
+  height: 26px;
+}
+.disc {
+  width: var(--key);
+  height: var(--key);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ffffff31;
+  box-shadow: inset 0 1px 1px #ffffff20;
+}
+.disc svg {
+  width: 43%;
+  height: 43%;
+  stroke-width: 1.65;
+}
+#call-screen button:active .disc {
+  filter: brightness(0.76);
+}
+#call-screen [aria-pressed="true"] .disc {
+  background: white;
+  color: #282539;
+}
+.answer {
+  background: #34c759;
+}
+.hang {
+  background: #ff3b30;
+}
+.hang svg,
+.answer svg {
+  fill: currentColor;
+  stroke: none;
+  width: 49%;
+  height: 49%;
+}
+.hang svg {
+  transform: rotate(135deg);
+}
+#call-controls,
+#dial-keys,
+.dial-bottom {
+  display: grid;
+  grid-template-columns: repeat(3, var(--col));
+  justify-items: center;
+  row-gap: clamp(14px, 3.8dvh, 36px);
+  font-size: 15px;
+}
+#call-digits {
+  display: block;
+  min-height: 1.4em;
+  font-size: clamp(22px, 7vw, 30px);
+  margin-bottom: 14px;
+  letter-spacing: 0.06em;
+}
+#dial-keys {
+  row-gap: 10px;
+}
+#call-screen #dial-keys button {
+  display: flex;
+  border-radius: 50%;
+  gap: 0;
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 400;
+}
+#dial-keys span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  margin-top: 2px;
+}
+.dial-bottom {
+  margin-top: 14px;
+}
+#dial-end {
+  grid-column: 2;
+}
+#dial-hide {
+  align-self: center;
+  padding: 10px;
+}
+#call-screen:has(#call-dial:not([hidden])) .caller {
+  display: none;
+}
+#call-screen:has(#call-dial:not([hidden])) .call-layout {
+  justify-content: center;
+  padding-top: 24px;
+  padding-bottom: 24px;
+}
+#call-sheet {
+  position: fixed;
+  inset: 0;
+  background: #090d204f;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 12px 10px max(16px, env(safe-area-inset-bottom));
+  overflow: auto;
+}
+#call-sheet [role="group"] {
+  width: min(100%, 410px);
+  color: #075fc9;
+  font-size: 18px;
+}
+#sheet-label {
+  background: #f6f6fa;
+  color: #565762;
+  padding: 16px;
+  border-radius: 16px 16px 0 0;
+  font-size: 14px;
+}
+#call-sheet button {
+  width: 100%;
+  background: #f6f6fa;
+  border-radius: 0;
+  border-top: 1px solid #ceced6;
+  min-height: 56px;
+  padding: 10px;
+}
+#sheet-actions button:last-child {
+  border-radius: 0 0 16px 16px;
+}
+#call-screen #sheet-cancel {
+  margin-top: 9px;
+  border-radius: 16px;
+  font-weight: 600;
+}
+@media (max-height: 660px) {
+  #call-screen {
+    --bottom: max(16px, env(safe-area-inset-bottom));
+    --key: 56px;
+  }
+  .call-layout {
+    padding-top: max(22px, env(safe-area-inset-top));
+  }
+  #call-initials {
+    width: 64px;
+    margin: 0;
+    font-size: 26px;
+  }
+}
+@media (max-height: 480px) {
+  #call-screen {
+    --key: 48px;
+    --col: 80px;
+  }
+  #call-initials {
+    display: none;
+  }
+  #call-name {
+    font-size: 26px;
+    -webkit-line-clamp: 1;
+  }
+  .call-layout {
+    gap: 10px;
+    padding-top: 12px;
+  }
+  .extras {
+    margin-bottom: 12px;
+  }
+  #call-screen:has(#call-dial:not([hidden])) .call-layout {
+    padding-block: 4px;
+  }
+  #dial-keys {
+    row-gap: 4px;
+  }
+  .dial-bottom,
+  #call-digits {
+    margin: 3px 0;
+  }
+  #call-digits {
+    font-size: 20px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #call-screen[open] .answer {
+    animation: ring-pulse 2s infinite;
+  }
+  @keyframes ring-pulse {
+    0%,
+    35% {
+      box-shadow: 0 0 0 0 #34c75960;
+    }
+    25%,
+    60%,
+    100% {
+      box-shadow: 0 0 0 16px #34c75900;
+    }
+  }
+}

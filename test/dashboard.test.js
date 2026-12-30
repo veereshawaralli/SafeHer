@@ -9,7 +9,7 @@ test("Atlas dashboard keeps the alert, timer, auth and tracking controls connect
   const html = read("index.html");
   const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(new Set(ids).size, ids.length, "duplicate IDs");
-  for (const file of ["script.js", "sharing.js", "responses.js", "dashboard.js", "atlas.js", "position.js"]) {
+  for (const file of ["script.js", "sharing.js", "responses.js", "dashboard.js", "quick-tools.js", "atlas.js", "position.js"]) {
     assert.ok(html.includes('src="' + file + '"'));
     for (const match of read(file).matchAll(/(?:getElementById|\bel)\("([\w-]+)"\)/g)) {
       assert.ok(ids.includes(match[1]), file + " needs " + match[1]);

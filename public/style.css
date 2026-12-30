@@ -340,8 +340,7 @@ dialog,
   max-width: 395px;
 }
 #sos-btn,
-.primary,
-.call-btn {
+.primary {
   border-radius: 12px;
   min-height: 50px;
   justify-content: center;
@@ -840,8 +839,7 @@ ul {
   gap: 10px;
   flex-wrap: wrap;
 }
-.row-actions,
-.call-actions {
+.row-actions {
   display: flex;
   gap: 9px;
   flex-wrap: wrap;
@@ -878,34 +876,20 @@ dialog h2 {
 dialog::backdrop {
   background: #260f3680;
 }
-.alarm,
-.decline {
+.alarm {
   background: #d52645;
   color: white;
 }
-#call-screen {
-  color: white;
-  position: fixed;
-  inset: 0;
-  background: linear-gradient(#482252, #170f20);
-  z-index: 6;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 24px;
-  text-align: center;
-  padding: 20px;
-  overflow: auto;
+#siren-btn.on {
+  background: var(--ink);
 }
-.accept {
-  background: #0b775e;
+#siren-error {
+  color: var(--danger);
+  margin-top: 10px;
 }
-#call-name {
-  font-size: 40px;
-}
-.call-btn {
-  width: auto;
-  min-width: 110px;
+#cancel-call {
+  color: var(--main);
+  min-height: 44px;
 }
 .disclaimer,
 footer {

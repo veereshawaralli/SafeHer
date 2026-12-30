@@ -330,131 +330,6 @@ document.addEventListener("visibilitychange", () => {
   if (currentUser && !document.hidden) refreshJourney();
 });
 
-// ---------- quick tools: sound helpers ----------
-// Browsers only allow sound after a tap, so we create the audio inside button clicks.
-let audioCtx = null;
-function getAudio() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === "suspended") audioCtx.resume();
-  return audioCtx;
-}
-
-const toolsMsg = document.getElementById("tools-msg");
-
-// ---------- loud siren ----------
-const sirenBtn = document.getElementById("siren-btn");
-let sirenOsc = null;
-let sirenTimer = null;
-
-function startSiren() {
-  const ctx = getAudio();
-  sirenOsc = ctx.createOscillator();
-  sirenOsc.type = "sawtooth";
-  sirenOsc.frequency.value = 700;
-  sirenOsc.connect(ctx.destination);
-  sirenOsc.start();
-
-  let high = false;
-  sirenTimer = setInterval(() => {
-    high = !high;
-    sirenOsc.frequency.setValueAtTime(high ? 1000 : 700, ctx.currentTime);
-  }, 450);
-
-  sirenBtn.textContent = "Stop siren";
-  sirenBtn.classList.add("on");
-}
-
-function stopSiren() {
-  clearInterval(sirenTimer);
-  if (sirenOsc) sirenOsc.stop();
-  sirenOsc = null;
-  sirenBtn.textContent = "Start loud siren";
-  sirenBtn.classList.remove("on");
-}
-
-sirenBtn.addEventListener("click", () => {
-  if (sirenOsc) stopSiren();
-  else startSiren();
-});
-
-// ---------- fake incoming call ----------
-const callScreen = document.getElementById("call-screen");
-const callStatus = document.getElementById("call-status");
-const callName = document.getElementById("call-name");
-const acceptBtn = document.getElementById("call-accept");
-const declineBtn = document.getElementById("call-decline");
-const endBtn = document.getElementById("call-end");
-document.getElementById("siren").addEventListener("close", stopSiren);
-let pendingCall;
-let ringTimer = null;
-let callClock = null;
-
-function ringOnce() {
-  const ctx = getAudio();
-  [0, 0.35].forEach((offset) => {
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.value = 880;
-    osc.connect(ctx.destination);
-    osc.start(ctx.currentTime + offset);
-    osc.stop(ctx.currentTime + offset + 0.25);
-  });
-  if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
-}
-
-function showIncomingCall() {
-  document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
-  callName.textContent = document.getElementById("fake-name").value.trim() || "Mom";
-  callStatus.textContent = "Incoming call";
-  acceptBtn.hidden = false;
-  declineBtn.hidden = false;
-  endBtn.hidden = true;
-  callScreen.hidden = false;
-  ringOnce();
-  ringTimer = setInterval(ringOnce, 2000);
-}
-
-function closeCall() {
-  clearInterval(ringTimer);
-  clearInterval(callClock);
-  if (navigator.vibrate) navigator.vibrate(0);
-  callScreen.hidden = true;
-}
-
-acceptBtn.addEventListener("click", () => {
-  clearInterval(ringTimer);
-  if (navigator.vibrate) navigator.vibrate(0);
-  acceptBtn.hidden = true;
-  declineBtn.hidden = true;
-  endBtn.hidden = false;
-
-  let seconds = 0;
-  callStatus.textContent = "00:00";
-  callClock = setInterval(() => {
-    seconds++;
-    const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
-    const ss = String(seconds % 60).padStart(2, "0");
-    callStatus.textContent = `${mm}:${ss}`;
-  }, 1000);
-});
-
-declineBtn.addEventListener("click", closeCall);
-endBtn.addEventListener("click", closeCall);
-
-document.getElementById("fake-btn").addEventListener("click", () => {
-  getAudio(); // unlock sound now, while we have a tap
-  const delay = Number(document.getElementById("fake-delay").value);
-  toolsMsg.textContent = delay
-    ? `Fake call will ring in ${delay} seconds.`
-    : "";
-  document.getElementById("fake").close();
-  clearTimeout(pendingCall);
-  pendingCall = setTimeout(() => {
-    toolsMsg.textContent = "";
-    showIncomingCall();
-  }, delay * 1000);
-});
-
 // ---------- login and register ----------
 const authScreen = document.getElementById("auth-screen");
 const appArea = document.getElementById("app");
@@ -547,9 +422,7 @@ function logout() {
   appArea.hidden = true;
   dashboard.signedIn(null);
   setHelpLinks();
-  clearTimeout(pendingCall);
-  if (!callScreen.hidden) closeCall();
-  toolsMsg.textContent = "";
+  document.getElementById("fake").dispatchEvent(new Event("reset-tools"));
   authScreen.hidden = false;
   passwordInput.value = nameInput.value = emailInput.value = "";
   setAuthMode("login");

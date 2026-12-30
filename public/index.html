@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="/safeher.svg" />
     <meta name="theme-color" content="#f6f2fc" />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="call.css" />
   </head>
   <body>
     <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -349,7 +350,10 @@
                 >Fake call
               </button>
             </div>
-            <p id="tools-msg" role="status"></p>
+            <div id="call-pending" hidden>
+              <p id="tools-msg" role="status"></p>
+              <button id="cancel-call" type="button">Cancel fake call</button>
+            </div>
           </div>
         </div>
         <section class="card" id="contacts" tabindex="-1" hidden>
@@ -426,6 +430,7 @@
             The siren is loud. Lower your volume before testing. Closing this window stops the sound.
           </p>
           <button id="siren-btn" type="button" class="primary alarm">Start loud siren</button>
+          <p id="siren-error" role="status"></p>
         </dialog>
         <dialog id="fake" aria-labelledby="fake-title">
           <button class="close" aria-label="Close">
@@ -435,7 +440,7 @@
             <svg aria-hidden="true"><use href="#phone" /></svg> Fake call
           </h2>
           <label for="fake-name">Who should the fake call be from?</label>
-          <input id="fake-name" type="text" value="Mom" />
+          <input id="fake-name" type="text" value="Mom" maxlength="60" autocomplete="off" />
           <label for="fake-delay">Ring after</label>
           <select id="fake-delay">
             <option value="0">Right now</option>
@@ -443,6 +448,7 @@
             <option value="15">15 seconds</option>
             <option value="30">30 seconds</option>
           </select>
+          <p class="hint">This stays on your device. No calls or messages are sent.</p>
           <button id="fake-btn" type="button" class="primary">Start fake call</button>
         </dialog>
         <dialog id="map-permission" aria-labelledby="map-heading">
@@ -464,16 +470,116 @@
       </div>
       <footer>In an emergency in India, call <a href="tel:112">112</a> first.</footer>
     </main>
-    <div id="call-screen" hidden>
-      <p id="call-status">Incoming call</p>
-      <h2 id="call-name">Mom</h2>
-      <div class="call-actions">
-        <button id="call-decline" type="button" class="call-btn decline">Decline</button>
-        <button id="call-accept" type="button" class="call-btn accept">Accept</button>
-        <button id="call-end" type="button" class="call-btn decline" hidden>End call</button>
+    <dialog id="call-screen" aria-labelledby="call-name" aria-describedby="call-status">
+      <div class="call-layout">
+        <div class="caller">
+          <span id="call-initials" aria-hidden="true"></span>
+          <h2 id="call-name" dir="auto"></h2>
+          <p id="call-status">mobile</p>
+        </div>
+        <div id="incoming">
+          <div class="incoming-row extras">
+            <button id="call-remind">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m3 6 4-4m10 0 4 4M6 19l-2 3m14-3 2 3" stroke-width="2.6" />
+                <circle cx="12" cy="13" r="9.5" fill="currentColor" stroke="none" />
+                <path d="M12 7v6l4 2" stroke="#37425b" />
+              </svg>
+              Remind Me
+            </button>
+            <button id="call-message">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  stroke="none"
+                  d="M12 2C5.8 2 1 6.2 1 11.5c0 3 1.6 5.6 4.1 7.3 0 1.1-.6 2.4-1.7 3.4 2.8-.1 4.8-.9 6-1.5.8.2 1.7.3 2.6.3 6.2 0 11-4.2 11-9.5S18.2 2 12 2Z"
+                />
+              </svg>
+              Message
+            </button>
+          </div>
+          <div class="incoming-row">
+            <button id="call-decline">
+              <span class="disc hang"
+                ><svg aria-hidden="true"><use href="#phone" /></svg></span
+              >Decline
+            </button>
+            <button id="call-accept">
+              <span class="disc answer"
+                ><svg aria-hidden="true"><use href="#phone" /></svg></span
+              >Accept
+            </button>
+          </div>
+        </div>
+        <div id="connected" hidden>
+          <div id="call-controls">
+            <button id="call-speaker" aria-pressed="false">
+              <span class="disc"
+                ><svg aria-hidden="true"><use href="#sound" /></svg></span
+              >Speaker
+            </button>
+            <button id="call-hold" aria-pressed="false">
+              <span class="disc"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M8 5v14m8-14v14" stroke-width="4.5" stroke-linecap="butt" /></svg></span
+              >Hold
+            </button>
+            <button id="call-mute" aria-pressed="false">
+              <span class="disc"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M8.5 5a3.5 3.5 0 0 1 7 0v6L8.5 5Zm0 4 6 5a3.5 3.5 0 0 1-6-2Z"
+                    fill="currentColor"
+                    stroke="none"
+                  />
+                  <path d="M5 10v1a7 7 0 0 0 11 6m2.5-3.5L19 10M12 18v4M3 3l18 18" /></svg></span
+              >Mute
+            </button>
+            <button id="call-more">
+              <span class="disc"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 12h.01M12 12h.01M20 12h.01" stroke-width="4" /></svg></span
+              >More
+            </button>
+            <button id="call-end" aria-label="End call">
+              <span class="disc hang"
+                ><svg aria-hidden="true"><use href="#phone" /></svg></span
+              >End
+            </button>
+            <button id="call-keypad">
+              <span class="disc"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01"
+                    stroke-width="4.7"
+                  /></svg></span
+              >Keypad
+            </button>
+          </div>
+          <div id="call-dial" hidden>
+            <output id="call-digits" aria-label="Keypad input"></output>
+            <div id="dial-keys"></div>
+            <div class="dial-bottom">
+              <button id="dial-end" aria-label="End call">
+                <span class="disc hang"
+                  ><svg aria-hidden="true"><use href="#phone" /></svg
+                ></span>
+              </button>
+              <button id="dial-hide">Hide</button>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+      <div id="call-sheet" hidden>
+        <div role="group" aria-labelledby="sheet-label">
+          <p id="sheet-label"></p>
+          <div id="sheet-actions"></div>
+          <button id="sheet-cancel">Cancel</button>
+        </div>
+      </div>
+    </dialog>
 
+    <script src="quick-tools.js"></script>
     <script src="sharing.js"></script>
     <script src="responses.js"></script>
     <script src="dashboard.js"></script>
