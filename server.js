@@ -27,7 +27,8 @@ app.disable("x-powered-by");
 if (process.env.RENDER) app.set("trust proxy",1);
 app.use((req,res,next) => {
   const frames = req.path==="/track.html" ? "frame-src https://www.openstreetmap.org; " : "";
-  res.set("Content-Security-Policy", frames + "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
+  const streets = ["/", "/index.html"].includes(req.path) ? "img-src 'self' https://tile.openstreetmap.org; " : "";
+  res.set("Content-Security-Policy", frames + streets + "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'");
   res.set("Referrer-Policy","no-referrer");
   res.set("X-Content-Type-Options","nosniff");
   if (req.path.startsWith("/api/")) res.set("Cache-Control","no-store");

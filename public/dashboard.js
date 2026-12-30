@@ -5,6 +5,7 @@ const dashboard = (() => {
   const pages = ["home", "contacts", "help"];
   function view(key) {
     if (el("app").hidden) return;
+    if (key !== "home") el("position-view").dispatchEvent(new Event("dismiss"));
     for (const page of pages) el(page).hidden = page !== key;
     for (const button of nav.children) {
       if (button.dataset.view === key) button.setAttribute("aria-current", "page");
@@ -37,6 +38,7 @@ const dashboard = (() => {
   for (const button of el("times").children) button.onclick = () => preset(button.dataset.min);
   function signedIn(user) {
     const name = user?.name?.trim().split(/\s+/)[0] || "";
+    el("position-view").dispatchEvent(new Event("dismiss"));
     el("welcome").hidden = !!user;
     nav.hidden = el("profile").hidden = !user;
     el("first-name").textContent = el("greeting").textContent = name;

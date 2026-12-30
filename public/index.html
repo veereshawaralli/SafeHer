@@ -145,6 +145,40 @@
         <div id="home" class="split" tabindex="-1">
           <div class="left">
             <section class="card hero" id="sos-card">
+              <button type="button" id="show-position" data-open="map-permission" hidden>
+                <svg aria-hidden="true"><use href="#pin" /></svg> View my location
+              </button>
+              <section id="position-view" aria-label="My location" hidden>
+                <div class="position-bar">
+                  <strong>My location</strong>
+                  <button type="button" id="hide-position">
+                    Hide map <svg aria-hidden="true"><use href="#close" /></svg>
+                  </button>
+                </div>
+                <div id="position-map" hidden>
+                  <div id="map-plane">
+                    <div id="street-tiles"></div>
+                    <span id="accuracy-ring"></span>
+                  </div>
+                  <img id="position-pin" src="map-pin.webp" alt="" width="40" height="52" />
+                  <div class="position-controls">
+                    <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+                    <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+                    <button type="button" id="map-tilt" aria-label="Switch to flat map">2D</button>
+                  </div>
+                </div>
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  id="map-credit"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  hidden
+                  >© OpenStreetMap contributors</a
+                >
+                <p id="position-note" role="status"></p>
+                <p id="position-details"></p>
+                <button type="button" id="retry-position" hidden>Try again</button>
+              </section>
               <h1>Hello, <span id="greeting"></span></h1>
               <p class="hint" id="summary">Send your location to your trusted contacts.</p>
               <button id="sos-btn" type="button">
@@ -344,7 +378,22 @@
           </select>
           <button id="fake-btn" type="button" class="primary">Start fake call</button>
         </dialog>
-        <p class="disclaimer">SafeHer is a demo. Alerts may be delayed if the server is asleep or offline.</p>
+        <dialog id="map-permission" aria-labelledby="map-heading">
+          <button type="button" class="close" aria-label="Close">
+            <svg aria-hidden="true"><use href="#close" /></svg>
+          </button>
+          <h2 id="map-heading">View my location</h2>
+          <p class="hint">
+            Use this device’s location to follow your position on the map. OpenStreetMap receives your IP
+            address and requests for the surrounding area.
+          </p>
+          <p class="hint">
+            This view closes when you leave Home or hide the tab. It doesn’t start or stop sharing with
+            contacts.
+          </p>
+          <button type="button" id="start-position" class="primary">Show my location</button>
+        </dialog>
+        <p class="disclaimer">SafeHer is a demo.</p>
       </div>
       <footer>In an emergency in India, call <a href="tel:112">112</a> first.</footer>
     </main>
@@ -361,6 +410,7 @@
     <script src="sharing.js"></script>
     <script src="responses.js"></script>
     <script src="dashboard.js"></script>
+    <script type="module" src="position.js"></script>
     <script type="module" src="atlas.js"></script>
     <script src="script.js"></script>
   </body>
