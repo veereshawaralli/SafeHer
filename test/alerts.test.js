@@ -91,6 +91,7 @@ for (const type of ["sos","journey"]) test("Brevo private delivery for "+type, a
     assert.deepEqual(payload.to,[{email:targets[i*2].email}]);
     assert.equal(payload.sender.email,brevo.BREVO_SENDER_EMAIL);
     assert.match(payload.textContent,/q=17,76/);
+    assert.match(payload.htmlContent,/guardian\.png/);
     assert.match(payload.htmlContent,/href="https:\/\/maps\.google\.com\/\?q=17,76"/);
     assert.match(payload.htmlContent,type==="journey"?/Journey starting point/:/Location at SOS/);
     assert.match(payload.subject,type==="journey"?/missed check-in/i:/SOS/);
@@ -162,6 +163,7 @@ test("Brevo receives matching HTML and plain text for signup and resend", async 
     assert.equal(mail.subject,"Your SafeHer verification code");
     const code=mail.textContent.match(/\b\d{6}\b/)[0];
     assert.ok(mail.htmlContent.includes(">"+code+"<"));
+    assert.match(mail.htmlContent,/guardian\.png/);
     assert.match(mail.htmlContent,/Expires in 10 minutes/);
     assert.doesNotMatch(mail.htmlContent,/missed check-in|maps\.google|SOS alert|trusted contact/);
   }
@@ -175,6 +177,7 @@ test("SMTP sends the same HTML and text alternatives",async()=>{
     {createTransport:()=>({sendMail:async data=>{sent.push(data);return {accepted:[contact.email]};}})});
   await api.notify(user,"sos",0,0);
   assert.equal(sent.length,1);
+  assert.match(sent[0].html,/guardian\.png/);
   assert.match(sent[0].html,/Open in Google Maps/);
   assert.match(sent[0].text,/q=0,0/);
 });

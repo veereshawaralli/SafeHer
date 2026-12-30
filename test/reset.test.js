@@ -116,6 +116,7 @@ test("reset preserves an existing SQLite account, replaces credentials and revok
   assert.equal(emails.length,1);
   const mail=emails[0];
   assert.equal(mail.to[0].email,email);
+  assert.match(mail.htmlContent,/guardian\.png/);
   assert.match(mail.subject,/password reset code/i);
   const code=mail.textContent.match(/\b\d{6}\b/)[0];
   assert.ok(mail.htmlContent.includes(">"+code+"<"));
@@ -134,6 +135,7 @@ test("reset preserves an existing SQLite account, replaces credentials and revok
   const contacts=await api("contacts",undefined,200,fresh.token);
   assert.equal(contacts[0].name,"Friend");
   assert.equal(emails.length,2);
+  assert.match(emails[1].htmlContent,/guardian\.png/);
   assert.match(emails[1].subject,/password was changed/);
   assert.ok(!JSON.stringify(emails[1]).includes(password));
 });
