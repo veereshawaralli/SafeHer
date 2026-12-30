@@ -58,6 +58,7 @@ async function loadContacts() {
   const res = await api("/api/contacts");
   const contacts = await res.json();
   if (!res.ok || session !== token) return;
+  dashboard.contacts(contacts);
   contactList.innerHTML = "";
 
   if (contacts.length === 0) {
@@ -141,6 +142,8 @@ addBtn.addEventListener("click", async () => {
     return;
   }
 
+  document.getElementById("new-contact").open = false;
+  contactMsg.textContent = "Contact added.";
   autoCheck.checked = false;
   document.getElementById("c-name").value = "";
   document.getElementById("c-phone").value = "";
@@ -210,8 +213,10 @@ function setHelpLinks(lat, lng) {
 }
 
 setHelpLinks();
-getLocation().then((loc) => {
-  if (loc) setHelpLinks(loc.lat, loc.lng);
+document.querySelector('nav [data-view="help"]').addEventListener("click", async () => {
+  const session = token;
+  const loc = await getLocation();
+  if (session === token && loc) setHelpLinks(loc.lat, loc.lng);
 });
 
 
@@ -376,6 +381,8 @@ const callName = document.getElementById("call-name");
 const acceptBtn = document.getElementById("call-accept");
 const declineBtn = document.getElementById("call-decline");
 const endBtn = document.getElementById("call-end");
+document.getElementById("siren").addEventListener("close", stopSiren);
+let pendingCall;
 let ringTimer = null;
 let callClock = null;
 
@@ -393,6 +400,7 @@ function ringOnce() {
 }
 
 function showIncomingCall() {
+  document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
   callName.textContent = document.getElementById("fake-name").value.trim() || "Mom";
   callStatus.textContent = "Incoming call";
   acceptBtn.hidden = false;
@@ -436,7 +444,9 @@ document.getElementById("fake-btn").addEventListener("click", () => {
   toolsMsg.textContent = delay
     ? `Fake call will ring in ${delay} seconds.`
     : "";
-  setTimeout(() => {
+  document.getElementById("fake").close();
+  clearTimeout(pendingCall);
+  pendingCall = setTimeout(() => {
     toolsMsg.textContent = "";
     showIncomingCall();
   }, delay * 1000);
@@ -512,7 +522,7 @@ function showApp(user) {
   channelSettings();
   authScreen.hidden = true;
   appArea.hidden = false;
-  document.getElementById("who").textContent = "Signed in as " + user.name;
+  dashboard.signedIn(user);
   loadContacts();
   refreshJourney();
 }
@@ -532,6 +542,11 @@ function logout() {
   showJourney("none");
   localStorage.removeItem("safeher-token");
   appArea.hidden = true;
+  dashboard.signedIn(null);
+  setHelpLinks();
+  clearTimeout(pendingCall);
+  if (!callScreen.hidden) closeCall();
+  toolsMsg.textContent = "";
   authScreen.hidden = false;
   passwordInput.value = nameInput.value = emailInput.value = "";
   setAuthMode("login");

@@ -15,7 +15,8 @@
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^11.4.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "three": "0.160.0"
   },
   "engines": {
     "node": ">=22.13.0"

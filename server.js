@@ -39,6 +39,10 @@ app.get("/healthz", async (req,res) => {
 });
 
 app.use(express.json({limit:"16kb"}));
+// Expose just the browser module. The dashboard works independently of WebGL.
+app.get("/vendor/three.module.min.js", (req, res) => {
+  res.sendFile(path.join(path.dirname(require.resolve("three")), "three.module.min.js"), {maxAge:"1d"});
+});
 app.use(express.static(path.join(__dirname, "public")));
 
 function makeToken(user) {

@@ -1,173 +1,367 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SafeHer</title>
-  <link rel="icon" type="image/svg+xml" sizes="any" href="/safeher.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <main>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SafeHer</title>
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/safeher.svg" />
+    <meta name="theme-color" content="#081221" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="shield" viewBox="0 0 40 44">
+        <path
+          stroke="none"
+          fill="currentColor"
+          fill-rule="evenodd"
+          d="M20 1Q30 7 39 8C40 28 33 36 20 43C7 36 0 28 1 8Q10 7 20 1Z M20 17C15 10 7 16 12 22L20 30L28 22C33 16 25 10 20 17Z"
+        />
+      </symbol>
+      <symbol id="clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 5.5V12L16.7 13.3" />
+      </symbol>
+      <symbol id="sound" viewBox="0 0 24 24">
+        <path d="M2 9H6L12 4V20L6 15H2Z M16 8Q20 12 16 16 M19 4.5Q26 12 19 19.5" />
+      </symbol>
+      <symbol id="phone" viewBox="0 0 24 24">
+        <path
+          d="M5 2.5C2 3.5 1.5 6 3.6 10.4C6 15.5 10.8 20 16.4 21.2C19 21.8 22 19.6 21.2 17.4L17.8 15.1Q16.4 14.3 15.6 15.4L14.5 16.6Q9.6 14.6 7.5 9.5L8.8 8.4Q10 7.5 9.2 6L7.5 2.9Q7 1.9 5 2.5Z"
+        />
+      </symbol>
+      <symbol id="mail" viewBox="0 0 24 24">
+        <rect x="1.5" y="4" width="21" height="16" rx="2.4" />
+        <path d="M2 6L12 13L22 6" />
+      </symbol>
+      <symbol id="chat" viewBox="0 0 24 24">
+        <path d="M5.5 17C-1 13 1.5 3.5 9 3.5H15C25 3.5 25 18.7 15 18.7H10L4.5 22Z" />
+        <path d="M8 11h.1M12 11h.1M16 11h.1" stroke-width="2.4" />
+      </symbol>
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M12 22S3.5 13.8 3.5 9.5A8.5 8.5 0 0 1 20.5 9.5C20.5 14 12 22 12 22Z" />
+        <circle cx="12" cy="9.5" r="3.1" />
+      </symbol>
+      <symbol id="people" viewBox="0 0 24 24">
+        <circle cx="9" cy="7" r="4" />
+        <path d="M1 21Q1 14 9 14T17 21ZM16 3.5C21 3.5 21 10.5 16 10.5M18 14Q23 15 23 21H20" />
+      </symbol>
+      <symbol id="house" viewBox="0 0 24 24"><path d="M2 10L12 2L22 10V21H15V14H9V21H2Z" /></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5L19 19M19 5L5 19" /></symbol>
+
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7" /></symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+      <symbol id="alert" viewBox="0 0 24 24">
+        <path d="M5 19v-5a7 7 0 1 1 14 0v5M3 20h18M12 1v2M3 4l2 2m16-2-2 2M1 11h1m21 0h-1M9 14q0-3 3-3" />
+      </symbol>
+      <symbol id="waves" viewBox="0 0 40 28">
+        <circle cx="20" cy="14" r="3.7" fill="currentColor" stroke="none" />
+        <path d="M12 7Q6 14 12 21M28 7Q34 14 28 21M7 2Q-3 14 7 26M33 2Q43 14 33 26" stroke-width="3" />
+      </symbol>
+      <symbol id="route" viewBox="0 0 24 24">
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="18" cy="6" r="3" />
+        <path d="M9 18h8a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h8" />
+      </symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6" /></symbol>
+    </svg>
     <header>
-      <h1>SafeHer</h1>
-      <p>Tell the people you trust where you are, fast.</p>
+      <div class="bar">
+        <button class="brand" data-view="home">
+          <svg aria-hidden="true"><use href="#shield" /></svg> SafeHer
+        </button>
+        <nav aria-label="Main menu" hidden>
+          <button data-view="home" aria-current="page">
+            <svg aria-hidden="true"><use href="#house" /></svg> Home
+          </button>
+          <button data-view="contacts">
+            <svg aria-hidden="true"><use href="#people" /></svg> Contacts
+          </button>
+          <button data-view="help">
+            <svg aria-hidden="true"><use href="#pin" /></svg> Nearby help
+          </button>
+        </nav>
+        <button id="profile" data-open="account" aria-label="Account menu" hidden>
+          <span class="badge"></span><span id="first-name"></span
+          ><svg aria-hidden="true"><use href="#next" /></svg>
+        </button>
+      </div>
     </header>
-
-    <section id="auth-screen" class="blue" hidden>
-      <h2 id="auth-title">Log in</h2>
-      <p id="auth-hint" class="hint">Sign in to manage your private contacts and journey timer.</p>
-      <div id="auth-fields">
-        <div id="auth-name-row" hidden>
-          <label for="auth-name">Your name</label>
-          <input id="auth-name" type="text" autocomplete="name" maxlength="80">
+    <main>
+      <div id="welcome" class="split">
+        <div class="card hero intro">
+          <div id="art">
+            <div id="stage" aria-hidden="true">
+              <img src="atlas.webp" alt="" width="720" height="540" /><canvas hidden></canvas>
+            </div>
+            <button type="button" id="pause" aria-label="Pause animation" hidden></button>
+          </div>
+          <h1>Stay <span>connected.</span></h1>
+          <p class="hint">Share your journey or send an SOS to the people you trust.</p>
         </div>
-        <label for="auth-email">Email</label>
-        <input id="auth-email" type="email" autocomplete="email" maxlength="254">
-        <div id="auth-password-row">
-          <label id="password-label" for="auth-password">Password</label>
-          <input id="auth-password" type="password" autocomplete="current-password">
-          <button id="forgot-password" type="button" class="link-btn">Forgot password?</button>
+        <section id="auth-screen" class="card" hidden>
+          <h2 id="auth-title">Log in</h2>
+          <p id="auth-hint" class="hint">Sign in to manage your private contacts and journey timer.</p>
+          <div id="auth-fields">
+            <div id="auth-name-row" hidden>
+              <label for="auth-name">Your name</label>
+              <input id="auth-name" type="text" autocomplete="name" maxlength="80" />
+            </div>
+            <label for="auth-email">Email</label>
+            <input id="auth-email" type="email" autocomplete="email" maxlength="254" />
+            <div id="auth-password-row">
+              <label id="password-label" for="auth-password">Password</label>
+              <input id="auth-password" type="password" autocomplete="current-password" />
+              <button id="forgot-password" type="button" class="link-btn">Forgot password?</button>
+            </div>
+          </div>
+          <div id="otp-row" hidden>
+            <label for="auth-otp">Email verification code</label>
+            <input
+              id="auth-otp"
+              type="text"
+              maxlength="6"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              placeholder="000000"
+              aria-describedby="auth-hint"
+            />
+          </div>
+          <div id="reset-fields" hidden>
+            <label for="new-password">New password (at least 8 characters)</label>
+            <input id="new-password" type="password" autocomplete="new-password" />
+            <label for="confirm-password">Confirm new password</label>
+            <input id="confirm-password" type="password" autocomplete="new-password" />
+          </div>
+          <button id="auth-submit" type="button" class="primary">Log in</button>
+          <button id="otp-resend" class="link-btn" type="button" hidden>Resend code</button>
+          <button id="auth-switch" type="button" class="link-btn">Create a new account</button>
+          <p id="auth-msg" role="status"></p>
+        </section>
+      </div>
+      <noscript>Enable JavaScript to use SafeHer.</noscript>
+      <div id="app" hidden>
+        <div id="home" class="split" tabindex="-1">
+          <div class="left">
+            <section class="card hero" id="sos-card">
+              <h1>Hello, <span id="greeting"></span></h1>
+              <p class="hint" id="summary">Send your location to your trusted contacts.</p>
+              <button id="sos-btn" type="button">
+                <svg aria-hidden="true"><use href="#waves" /></svg> Send SOS
+              </button>
+              <label class="opt"
+                ><svg aria-hidden="true"><use href="#pin" /></svg> Share live location
+                <input
+                  type="checkbox"
+                  role="switch"
+                  id="sos-live"
+                  autocomplete="off"
+                  aria-describedby="sos-notice"
+              /></label>
+              <p class="hint privacy" id="sos-notice">
+                Anyone with the link can follow you for 1 hour. Keep SafeHer visible and your screen unlocked
+                for updates.
+              </p>
+              <div id="sos-panel" class="sharing" hidden>
+                <strong id="sos-until"></strong>
+                <p id="sos-progress" class="hint" role="status"></p>
+                <button id="sos-stop" class="mini" type="button">Stop SOS sharing</button>
+              </div>
+              <p id="sos-status" role="status" aria-live="polite"></p>
+            </section>
+            <section class="card" id="responses" hidden>
+              <h2>Alert responses</h2>
+              <p class="hint">
+                A reply means someone confirmed receipt using that contact’s link. It doesn’t mean help is on
+                the way.
+              </p>
+              <div id="response-note" role="status"></div>
+              <div id="response-list" aria-live="polite"></div>
+            </section>
+          </div>
+          <div class="right">
+            <section class="card trip">
+              <h2>
+                <svg aria-hidden="true"><use href="#clock" /></svg> Journey timer
+              </h2>
+              <div id="journey-setup">
+                <p class="hint">Alert your contacts if you miss your check-in.</p>
+                <div id="times" role="group" aria-label="Journey duration">
+                  <button type="button" data-min="15" aria-pressed="true">15 min</button>
+                  <button type="button" data-min="30" aria-pressed="false">30 min</button>
+                  <button type="button" data-min="60" aria-pressed="false">1 hour</button>
+                  <button type="button" data-min="" aria-pressed="false">Custom</button>
+                </div>
+                <div id="custom" hidden>
+                  <label for="journey-mins">Minutes until check-in (1–720)</label>
+                  <input id="journey-mins" type="number" min="1" max="720" value="15" autocomplete="off" />
+                </div>
+                <label class="opt"
+                  ><input
+                    type="checkbox"
+                    role="switch"
+                    id="journey-live"
+                    autocomplete="off"
+                    aria-describedby="trip-notice"
+                  />Share live location from the start</label
+                >
+                <p class="hint privacy" id="trip-notice">
+                  Anyone with the link can follow you until you check in or 1 hour after a missed check-in.
+                  Keep SafeHer visible and your screen unlocked.
+                </p>
+                <button id="journey-start" type="button" class="primary">
+                  Start journey <svg aria-hidden="true"><use href="#arrow" /></svg>
+                </button>
+              </div>
+              <div id="journey-active" hidden>
+                <p id="journey-time" class="countdown">00:00</p>
+                <button id="journey-cancel" type="button" class="primary safe">I'm safe, cancel timer</button>
+              </div>
+              <div id="journey-panel" class="sharing" hidden>
+                <strong id="journey-until"></strong>
+                <p id="journey-progress" class="hint" role="status"></p>
+                <button id="journey-stop" class="mini" type="button">Stop journey sharing</button>
+              </div>
+              <p id="journey-msg" role="status"></p>
+            </section>
+            <div class="tools">
+              <button data-open="siren" class="tool">
+                <span class="glyph"
+                  ><svg aria-hidden="true"><use href="#alert" /></svg></span
+                ><span id="siren-label">Siren</span><svg aria-hidden="true"><use href="#next" /></svg>
+              </button>
+              <button data-open="fake" class="tool">
+                <span class="glyph"
+                  ><svg aria-hidden="true"><use href="#phone" /></svg></span
+                >Fake call <svg aria-hidden="true"><use href="#next" /></svg>
+              </button>
+            </div>
+            <p id="tools-msg" role="status"></p>
+            <section class="card people">
+              <div class="line">
+                <h2>
+                  <svg aria-hidden="true"><use href="#people" /></svg> Trusted contacts
+                </h2>
+                <button id="add-shortcut">
+                  <svg aria-hidden="true"><use href="#add" /></svg> Add
+                </button>
+              </div>
+              <div id="quick"></div>
+            </section>
+          </div>
         </div>
-      </div>
-      <div id="otp-row" hidden>
-        <label for="auth-otp">Email verification code</label>
-        <input id="auth-otp" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" aria-describedby="auth-hint">
-      </div>
-      <div id="reset-fields" hidden>
-        <label for="new-password">New password (at least 8 characters)</label>
-        <input id="new-password" type="password" autocomplete="new-password">
-        <label for="confirm-password">Confirm new password</label>
-        <input id="confirm-password" type="password" autocomplete="new-password">
-      </div>
-      <button id="auth-submit" type="button" class="primary">Log in</button>
-      <button id="otp-resend" class="link-btn" type="button" hidden>Resend code</button>
-      <button id="auth-switch" type="button" class="link-btn">Create a new account</button>
-      <p id="auth-msg" role="status"></p>
-    </section>
+        <section class="card" id="contacts" tabindex="-1" hidden>
+          <h2>
+            <svg aria-hidden="true"><use href="#people" /></svg> Trusted contacts
+          </h2>
+          <details id="new-contact">
+            <summary>
+              <svg aria-hidden="true"><use href="#add" /></svg> Add contact
+            </summary>
+            <p class="hint">
+              Ask permission before adding someone. When email is configured, all saved contacts receive
+              alerts with your location. Enable automatic WhatsApp alerts only with the contact’s consent.
+              Outside India, include + and the country code.
+            </p>
+            <div class="add-contact">
+              <input id="c-name" type="text" placeholder="Contact name" aria-label="Contact name" />
+              <input
+                id="c-phone"
+                type="tel"
+                placeholder="Phone, e.g. 98765 43210"
+                aria-label="Contact phone"
+              />
+              <input id="c-email" type="email" placeholder="Email address" aria-label="Contact email" />
+              <label class="opt" id="opt-row" hidden
+                ><input type="checkbox" id="c-auto" />This contact agreed to automatic WhatsApp alerts and
+                shared journey updates with my location.</label
+              >
+              <button id="add-btn" type="button" class="primary">Add contact</button>
+            </div>
+          </details>
+          <p id="contact-msg" role="status"></p>
+          <ul id="contact-list"></ul>
+        </section>
+        <div id="help" class="split" tabindex="-1" hidden>
+          <section class="card">
+            <h2>
+              <svg aria-hidden="true"><use href="#pin" /></svg> Nearby help
+            </h2>
+            <div class="help-links">
+              <a id="link-police" href="#" target="_blank" rel="noopener">Police stations</a>
+              <a id="link-hospital" href="#" target="_blank" rel="noopener">Hospitals</a>
+              <a id="link-pharmacy" href="#" target="_blank" rel="noopener">Pharmacies</a>
+            </div>
+          </section>
 
-    <div id="app" hidden>
-    <div class="userbar">
-      <span id="who"></span>
-      <button id="logout-btn" type="button" class="mini">Log out</button>
+          <section class="card">
+            <h2>
+              <svg aria-hidden="true"><use href="#phone" /></svg> Emergency numbers in India
+            </h2>
+            <ul class="numbers">
+              <li><a href="tel:112">112</a><span>Any emergency</span></li>
+              <li><a href="tel:1091">1091</a><span>Women helpline</span></li>
+              <li><a href="tel:181">181</a><span>Women in distress</span></li>
+              <li><a href="tel:100">100</a><span>Police</span></li>
+            </ul>
+          </section>
+        </div>
+        <dialog id="account" aria-labelledby="who">
+          <button class="close" aria-label="Close">
+            <svg aria-hidden="true"><use href="#close" /></svg>
+          </button>
+          <h2 id="who"></h2>
+          <button id="logout-btn" type="button" class="primary">Log out</button>
+        </dialog>
+        <dialog id="siren" aria-labelledby="siren-title">
+          <button class="close" aria-label="Close">
+            <svg aria-hidden="true"><use href="#close" /></svg>
+          </button>
+          <h2 id="siren-title">
+            <svg aria-hidden="true"><use href="#alert" /></svg> Siren
+          </h2>
+          <p class="hint">
+            The siren is loud. Lower your volume before testing. Closing this window stops the sound.
+          </p>
+          <button id="siren-btn" type="button" class="primary alarm">Start loud siren</button>
+        </dialog>
+        <dialog id="fake" aria-labelledby="fake-title">
+          <button class="close" aria-label="Close">
+            <svg aria-hidden="true"><use href="#close" /></svg>
+          </button>
+          <h2 id="fake-title">
+            <svg aria-hidden="true"><use href="#phone" /></svg> Fake call
+          </h2>
+          <label for="fake-name">Who should the fake call be from?</label>
+          <input id="fake-name" type="text" value="Mom" />
+          <label for="fake-delay">Ring after</label>
+          <select id="fake-delay">
+            <option value="0">Right now</option>
+            <option value="5" selected>5 seconds</option>
+            <option value="15">15 seconds</option>
+            <option value="30">30 seconds</option>
+          </select>
+          <button id="fake-btn" type="button" class="primary">Start fake call</button>
+        </dialog>
+        <p class="disclaimer">SafeHer is a demo. Alerts may be delayed if the server is asleep or offline.</p>
+      </div>
+      <footer>In an emergency in India, call <a href="tel:112">112</a> first.</footer>
+    </main>
+    <div id="call-screen" hidden>
+      <p id="call-status">Incoming call</p>
+      <h2 id="call-name">Mom</h2>
+      <div class="call-actions">
+        <button id="call-decline" type="button" class="call-btn decline">Decline</button>
+        <button id="call-accept" type="button" class="call-btn accept">Accept</button>
+        <button id="call-end" type="button" class="call-btn decline" hidden>End call</button>
+      </div>
     </div>
 
-    <section class="red">
-      <label class="opt"><input type="checkbox" id="sos-live" autocomplete="off">Share live location with this SOS for 1 hour</label>
-      <p class="hint">Anyone with the link can follow you. Keep SafeHer visible and your screen unlocked for updates.</p>
-      <button id="sos-btn" type="button">
-        <span class="big">SOS</span>
-        <span class="small">Request help from my contacts</span>
-      </button>
-      <div id="sos-panel" class="sharing" hidden>
-        <strong id="sos-until"></strong>
-        <p id="sos-progress" class="hint" role="status"></p>
-        <button id="sos-stop" class="mini" type="button">Stop SOS sharing</button>
-      </div>
-      <p id="sos-status" role="status" aria-live="polite"></p>
-    </section>
-
-    <section class="teal" id="responses" hidden>
-      <h2>Alert responses</h2>
-      <p class="hint">A reply means someone confirmed receipt using that contact’s link. It doesn’t mean help is on the way.</p>
-      <div id="response-note" role="status"></div>
-      <div id="response-list" aria-live="polite"></div>
-    </section>
-
-    <section class="blue">
-      <h2>Trusted contacts</h2>
-      <p class="hint">Ask permission before adding someone. When email is configured, all saved contacts receive alerts with your location. Enable automatic WhatsApp alerts only with the contact’s consent. Outside India, include + and the country code.</p>
-      <div class="add-contact">
-        <input id="c-name" type="text" placeholder="Contact name" aria-label="Contact name">
-        <input id="c-phone" type="tel" placeholder="Phone, e.g. 98765 43210" aria-label="Contact phone">
-        <input id="c-email" type="email" placeholder="Email address" aria-label="Contact email">
-        <label class="opt" id="opt-row" hidden><input type="checkbox" id="c-auto">This contact agreed to automatic WhatsApp alerts and shared journey updates with my location.</label>
-        <button id="add-btn" type="button" class="primary">Add contact</button>
-      </div>
-      <p id="contact-msg" role="status"></p>
-      <ul id="contact-list"></ul>
-    </section>
-
-    <section class="blue">
-      <h2>Safe-journey timer</h2>
-      <p class="hint">Going somewhere alone? Set a timer. If you don't tap "I'm safe" in time, SafeHer attempts an alert using your enabled channels.</p>
-      <p class="hint">Demo only. If the server sleeps or goes offline, alerts can arrive late. Contact help directly in an emergency.</p>
-      <div id="journey-setup">
-        <label for="journey-mins">I will arrive in (minutes)</label>
-        <input id="journey-mins" type="number" min="1" max="720" value="20">
-        <label class="opt"><input type="checkbox" id="journey-live" autocomplete="off">Send my contacts a live link when I start</label>
-        <p class="hint">Anyone with the link can follow you until you check in or 1 hour after a missed check-in. Keep SafeHer visible and your screen unlocked.</p>
-        <button id="journey-start" type="button" class="primary">Start journey</button>
-      </div>
-      <div id="journey-active" hidden>
-        <p id="journey-time" class="countdown">00:00</p>
-        <button id="journey-cancel" type="button" class="primary safe">I'm safe, cancel timer</button>
-      </div>
-      <div id="journey-panel" class="sharing" hidden>
-        <strong id="journey-until"></strong>
-        <p id="journey-progress" class="hint" role="status"></p>
-        <button id="journey-stop" class="mini" type="button">Stop journey sharing</button>
-      </div>
-      <p id="journey-msg" role="status"></p>
-    </section>
-
-    <section class="teal">
-      <h2>Siren and fake call</h2>
-      <button id="siren-btn" type="button" class="primary alarm">Start siren</button>
-      <p class="hint tight">The siren is loud. Lower your volume before testing.</p>
-
-      <label for="fake-name">Who should the fake call be from?</label>
-      <input id="fake-name" type="text" value="Mom">
-      <label for="fake-delay">Ring after</label>
-      <select id="fake-delay">
-        <option value="0">Right now</option>
-        <option value="5" selected>5 seconds</option>
-        <option value="15">15 seconds</option>
-        <option value="30">30 seconds</option>
-      </select>
-      <button id="fake-btn" type="button" class="primary">Start fake call</button>
-      <p id="tools-msg" role="status"></p>
-    </section>
-
-    <section class="teal">
-      <h2>Find help nearby</h2>
-      <div class="help-links">
-        <a id="link-police" href="#" target="_blank" rel="noopener">Police stations</a>
-        <a id="link-hospital" href="#" target="_blank" rel="noopener">Hospitals</a>
-        <a id="link-pharmacy" href="#" target="_blank" rel="noopener">Pharmacies</a>
-      </div>
-    </section>
-
-    <section class="red">
-      <h2>Emergency numbers in India</h2>
-      <ul class="numbers">
-        <li><a href="tel:112">112</a><span>Any emergency</span></li>
-        <li><a href="tel:1091">1091</a><span>Women helpline</span></li>
-        <li><a href="tel:181">181</a><span>Women in distress</span></li>
-        <li><a href="tel:100">100</a><span>Police</span></li>
-      </ul>
-    </section>
-
-    </div>
-
-    <footer>This app helps you reach people. In an emergency, call 112 first.</footer>
-  </main>
-
-  <div id="call-screen" hidden>
-    <p id="call-status">Incoming call</p>
-    <h2 id="call-name">Mom</h2>
-    <div class="call-actions">
-      <button id="call-decline" type="button" class="call-btn decline">Decline</button>
-      <button id="call-accept" type="button" class="call-btn accept">Accept</button>
-      <button id="call-end" type="button" class="call-btn decline" hidden>End call</button>
-    </div>
-  </div>
-
-  <script src="sharing.js"></script>
-  <script src="responses.js"></script>
-  <script src="script.js"></script>
-</body>
+    <script src="sharing.js"></script>
+    <script src="responses.js"></script>
+    <script src="dashboard.js"></script>
+    <script type="module" src="atlas.js"></script>
+    <script src="script.js"></script>
+  </body>
 </html>
