@@ -978,6 +978,34 @@ footer {
 footer {
   margin: 12px auto;
 }
+.github-profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 8px 16px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.github-profile svg {
+  width: 19px;
+  height: 19px;
+}
+.github-profile svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--main);
+}
+.github-profile:hover,
+.github-profile:focus-visible {
+  border-color: var(--main);
+  color: var(--main);
+}
 .viewer header {
   font-size: 24px;
   font-weight: bold;
